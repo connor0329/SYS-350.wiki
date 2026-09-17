@@ -29,3 +29,41 @@ sudo usermod -aG kvm connor
 sudo systemctl enable --now libvirtd
 virsh list --all
 ```
+
+## Creating KVM VM (Ubuntu Server 22.04.5 LTS)
+
+### Download the Ubuntu Server ISO
+
+```bash
+sudo wget -P /var/lib/libvirt/images/ \
+  https://releases.ubuntu.com/22.04/ubuntu-22.04.5-live-server-amd64.iso
+```
+
+### Create the VM with virt-install
+
+`virt-install` is the cmd tool for creating new KVM virtual machines
+
+```bash
+sudo virt-install \
+  --name ubuntu-server \
+  --ram 4096 \
+  --vcpus 4 \
+  --disk path=/var/lib/libvirt/images/ubuntu-server.qcow2,size=40,format=qcow2 \
+  --cdrom /var/lib/libvirt/images/ubuntu-22.04.5-live-server-amd64.iso \
+  --os-variant ubuntu22.04 \
+  --network bridge=virbr0 \
+  --graphics vnc,listen=127.0.0.1,port=-1 \
+  --boot uefi
+```
+
+This will hang on "Domain is still running" which is expected. You will need to finish the install via the the web UI at `https://<yourServerIP>:9090. 
+
+### Web UI finishing install
+
+<img width="662" height="620" alt="image" src="https://github.com/user-attachments/assets/f71020c8-b068-4cbd-8d6b-b565374b2c91" />
+
+* Use the cncs-sysadmin credentials to log in 
+* Once logged in enable **administrative access** using the same credentials 
+
+
+
