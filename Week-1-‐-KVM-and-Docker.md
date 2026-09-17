@@ -2,7 +2,7 @@
 
 ## KVM Install
 
-KVM is a kernel-based VM that is a linux feature used to turn the kernel into a hypervisor. This allows it to run multiple isolated virtual machines directly on the hardware. KVM is the tech the Proxmox runs on. 
+KVM is a kernel-based VM that is a linux feature used to turn the kernel into a hypervisor. This allows it to run multiple isolated virtual machines directly on the hardware. KVM is the tech that Proxmox runs on. 
 
 ### Update packages and install KVM packages 
 
