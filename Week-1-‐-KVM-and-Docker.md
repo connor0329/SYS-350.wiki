@@ -196,3 +196,40 @@ docker ps -a
 ```
 
 <img width="916" height="49" alt="image" src="https://github.com/user-attachments/assets/26c0ab34-fa63-4555-945a-10d600f95592" />
+
+## Docker Snapshot and Recovery
+
+### Start the container, and commit the unchanged state as your baseline image
+
+```bash
+docker commit web-server web-server-baseline:v1
+docker images | grep web-server-baseline
+```
+
+<img width="775" height="67" alt="image" src="https://github.com/user-attachments/assets/8ed941eb-0cbc-443f-b457-285681f1a38d" />
+
+### Make a change in the container and make sure its there 
+
+```bash
+docker exec -it web-server sh -c "echo hello > /usr/share/nginx/test.html"
+docker exec web-server cat /usr/share/nginx/test.html
+```
+
+<img width="677" height="47" alt="image" src="https://github.com/user-attachments/assets/3ebacb0e-629a-44b8-952e-cfe99b02a239" />
+
+
+### Remove the changed container 
+
+```bash
+docker stop web-server
+docker rm web-server
+```
+
+### Restore by running a new container from the baseline image (pre-change state)
+
+```bash
+docker run -d --name web-server-restored -p 8080:80 web-server-baseline:v1
+docker exec web-server-restored cat /usr/share/nginx/test.html
+```
+
+<img width="682" height="60" alt="image" src="https://github.com/user-attachments/assets/2919fe75-50ca-4921-b5b6-2ed4ec8f76a8" />
