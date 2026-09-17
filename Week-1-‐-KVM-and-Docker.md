@@ -26,6 +26,6 @@ sudo usermod -aG kvm connor
 ### Start and enable the install + verification
 
 ```bash
-sudo systemctl enable -now libvirtd
-virsh list -all
+sudo systemctl enable --now libvirtd
+virsh list --all
 ```
