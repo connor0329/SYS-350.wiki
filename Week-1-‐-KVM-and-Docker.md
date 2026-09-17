@@ -19,6 +19,10 @@ sudo usermod -aG libvirt connor
 sudo usermod -aG kvm connor
 ```
 
+**KVM** group - controls access to `/dev/kvm` which is the node that exposes hardware virtualization extensions
+
+**libvirt** group - allows access to the `libvirt` socket which allows tools like `virsh` and `virt-install` to talk to the libvirt daemon. This allows you to send commands like (start/stop/create VMs) without sudo every time.  
+
 ### Start and enable the install + verification
 
 ```bash
