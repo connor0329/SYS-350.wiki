@@ -71,8 +71,9 @@ Select System > Virtual Machines
 
 <img width="728" height="460" alt="image" src="https://github.com/user-attachments/assets/6a34fa55-2df3-4985-a8bd-2cee7226192d" />
 
-Select the VM > Launch Viewer (for console access)
+Select the VM > Console
 
 <img width="680" height="589" alt="image" src="https://github.com/user-attachments/assets/68e69da0-a85f-476c-bb04-89fca130b497" />
 
+Go through the installer prompts
 
