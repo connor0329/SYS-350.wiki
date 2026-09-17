@@ -77,3 +77,36 @@ Select the VM > Console
 
 Go through the installer prompts
 
+## KVM Lifecycle Management 
+
+### Confirm the VM is running, shut it down and verify it's powered off
+
+```bash
+virsh list --all
+virsh shutdown ubuntu-server
+virsh list --all
+```
+
+<img width="270" height="66" alt="image" src="https://github.com/user-attachments/assets/4ab4e706-4caa-40c1-9d29-0c05f7dd5b2f" />
+
+### Start it back up and verify again 
+
+```bash
+virsh start ubuntu-server
+virsh list --all
+```
+
+<img width="302" height="62" alt="image" src="https://github.com/user-attachments/assets/99f8d51b-8dd4-4a3c-a85f-8603eebe8448" />
+
+### Force stop, verify, then start it back up 
+
+```bash
+virsh destroy ubuntu-server
+virsh list --all
+virsh start ubuntu-server
+```
+
+<img width="358" height="227" alt="image" src="https://github.com/user-attachments/assets/8fafa46a-00b3-4f06-be7a-76b0f2801857" />
+
+
+
