@@ -152,3 +152,47 @@ ls ~/proof-of-change.txt
 A docker container is a running instance of an image. It's fast to start because it only adds a thin writable layer on top of the image's read-only layers.
 
 * Docker containers are lightweight and an isolated process that contains an app and it's dependencies on the host kernel instead of running a full OS. 
+
+### Install Docker and pull the nginx image to be hosted in the container
+
+```bash
+sudo apt install docker.io docker-compose-v2
+sudo docker pull nginx:latest
+```
+
+### Add you user to the Docker group for sudo-less commands
+
+```bash
+sudo usermod -aG docker connor
+```
+
+### Run the container 
+
+```bash
+docker run -d \
+  --name web-server \
+  -p 8080:80 \
+  -v /data/nginx/html:/usr/share/nginx/html:ro \
+  nginx:latest
+```
+
+* Maps the host port 8080 to the container port 80
+* Mounts a read only volume
+
+### Confirm it's running 
+
+```bash
+docker ps
+curl http://localhost:8080
+```
+
+<img width="1025" height="161" alt="image" src="https://github.com/user-attachments/assets/cfa87981-ed1e-48a1-b91c-e9fed8059e89" />
+
+### Stop the container and confirm 0 errors
+
+```bash 
+docker stop web-server
+docker ps -a 
+```
+
+<img width="916" height="49" alt="image" src="https://github.com/user-attachments/assets/26c0ab34-fa63-4555-945a-10d600f95592" />
