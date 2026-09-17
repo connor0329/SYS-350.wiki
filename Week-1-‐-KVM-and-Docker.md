@@ -108,5 +108,47 @@ virsh start ubuntu-server
 
 <img width="358" height="227" alt="image" src="https://github.com/user-attachments/assets/8fafa46a-00b3-4f06-be7a-76b0f2801857" />
 
+## KVM Snapshots and Recovery
+
+### Shutdown the VM and create a snapshot
+
+VMs should ideally be shut off before taking a snapshot
+
+```bash
+virsh shutdown ubuntu-server
+virsh snapshot-create-as --domain ubuntu-server \
+  --name "pre-change" \
+  --description "Baseline before making a change"
+virsh snapshot-list ubuntu-server
+````
+
+<img width="374" height="70" alt="image" src="https://github.com/user-attachments/assets/3cbfbf5c-e732-447b-99ed-ef3f016d9122" />
+
+### Start the VM and make a change, then shut it back off
+
+Making a change will verify the snapshot is working as intended, as it will revert to the snapshotted state
+
+```bash
+virsh start ubuntu-server
+touch ~/proof-of-change.txt   # run inside the VM, not on the Server
+virsh shutdown ubuntu-server
+```
+
+<img width="256" height="29" alt="image" src="https://github.com/user-attachments/assets/8635f603-b6e3-4fd3-b95e-0689ea42babb" />
+
+### Revert to the snapshot, start the VM, and confirm the revert
+
+```bash
+virsh snapshot-revert ubuntu-server --snapshotname "pre-change"
+virsh start ubuntu-server
+ls ~/proof-of-change.txt
+```
+
+<img width="329" height="30" alt="image" src="https://github.com/user-attachments/assets/a0e4bf9a-2879-4e4d-82dd-4b0d431ceb75" />
 
 
+## Create a Run Docker Container
+
+A docker container is a running instance of an image. It's fast to start because it only adds a thin writable layer on top of the image's read-only layers.
+
+* Docker containers are lightweight and an isolated process that contains an app and it's dependencies on the host kernel instead of running a full OS. 
