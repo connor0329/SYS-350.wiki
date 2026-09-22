@@ -33,6 +33,8 @@ git branch -M main
 
 ### Create a .gitignore
 
+A `.gitignore` is a text file in a Git repo that lists files and folders Git will not track. This can contain passwords, log files and build output.
+
 ```bash
 nano ~/sys350-terraform/.gitignore
 ```
@@ -52,6 +54,108 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 ```
+
+Commit the `.gitignore`
+
+```bash
+git add .gitignore
+git commit -m "Add .gitignore to exclude Terraform state, provider cache, and tfvars"
+git push -u origin main
+```
+
+## Terraform Docker Code
+
+### Create the .tfvars
+
+The `.tfvars` file holds values for variables like `student_name` and `host_port` as the server is being shared amongst 2 students
+
+```bash
+nano ~/sys350-terraform/docker/terraform.tfvars
+``` 
+
+<img width="189" height="71" alt="image" src="https://github.com/user-attachments/assets/67bb07a7-873d-41c6-868c-972846eb1c40" />
+
+
+### Create main.tf
+
+This is the file where you describe how you want the infrastructure to be built in terraform. You write down what should exist and terraform creates it.
+
+```bash
+nano ~/sys350-terraform/docker/main.tf
+```
+
+**Should look like this**
+
+```bash
+terraform {
+  required_providers {
+    docker = {
+      source  = "kreuzwerker/docker"
+      version = "~> 3.0"
+    }
+  }
+}
+
+provider "docker" {}
+
+# Shared server: your student identifier prefixes all resource names
+variable "student_name" {
+  type        = string
+  description = "Your student identifier (e.g., jsmith, mgarcia)"
+
+  validation {
+    condition     = can(regex("^[a-z]{2,10}$", var.student_name))
+    error_message = "Student name must be 2-10 lowercase letters."
+  }
+}
+
+variable "host_port" {
+  description = "Port on the host (coordinate with your partner)"
+  type        = number
+  default     = 8080
+}
+
+resource "docker_image" "nginx" {
+  name = "nginx:latest"
+}
+
+resource "docker_network" "lan" {
+  name = "${var.student_name}-sys350-lan"
+}
+
+resource "docker_volume" "web_data" {
+  name = "${var.student_name}-nginx-html"
+}
+
+resource "docker_container" "web_server" {
+  name  = "${var.student_name}-web-server"
+  image = docker_image.nginx.image_id
+
+  ports {
+    internal = 80
+    external = var.host_port
+  }
+
+  networks_advanced {
+    name = docker_network.lan.name
+  }
+
+  volumes {
+    volume_name    = docker_volume.web_data.name
+    container_path = "/usr/share/nginx/html"
+    read_only      = false
+  }
+}
+
+output "container_ip" {
+  value = docker_container.web_server.network_data[0].ip_address
+}
+```
+
+
+
+
+
 
 
 
