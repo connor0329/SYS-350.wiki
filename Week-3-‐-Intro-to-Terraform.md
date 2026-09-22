@@ -15,3 +15,11 @@ sudo snap install terraform --classic
 ```bash
 docker rm -f web-server-restored
 ```
+
+<img width="589" height="34" alt="image" src="https://github.com/user-attachments/assets/0092d1d5-6419-4883-8201-e9fa1030c11e" />
+
+
+### Setup Project Folders and Git Repo
+
+
+
