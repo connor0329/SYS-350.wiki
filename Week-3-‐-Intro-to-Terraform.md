@@ -73,7 +73,7 @@ The `.tfvars` file holds values for variables like `student_name` and `host_port
 nano ~/sys350-terraform/docker/terraform.tfvars
 ``` 
 
-<img width="189" height="71" alt="image" src="https://github.com/user-attachments/assets/67bb07a7-873d-41c6-868c-972846eb1c40" />
+<img width="239" height="96" alt="image" src="https://github.com/user-attachments/assets/4de493ac-08cd-4973-b3a8-564a7d0d6847" />
 
 
 ### Create main.tf
@@ -151,6 +151,43 @@ output "container_ip" {
   value = docker_container.web_server.network_data[0].ip_address
 }
 ```
+
+### Deploying it 
+
+
+```bash
+cd ~/sys350-terraform/docker
+
+# Download the provider, tidy formatting, check for errors
+terraform init
+terraform fmt
+terraform validate
+
+# Preview, then create (type "yes")
+terraform plan
+terraform apply
+```
+
+### Confirm everything is working 
+
+<img width="1421" height="689" alt="image" src="https://github.com/user-attachments/assets/d7bf5340-1355-4dd7-9afc-4c555fc3b829" />
+
+**This shows from top to bottom**
+
+* The container is running with my prefix (connor)
+* All 4 resources tracked in state 
+* Volume is mounted to the container
+* Port mapping works 
+
+### Commit it 
+
+```bash
+cd ~/sys350-terraform
+git add docker/main.tf
+git commit -m "Add Terraform Docker stack: nginx image, network, volume, and container with student_name prefix"
+```
+
+## Terraform libvirt Code
 
 
 
