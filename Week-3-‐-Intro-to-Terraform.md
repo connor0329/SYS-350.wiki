@@ -433,8 +433,14 @@ virsh vol-list yourname-default
 virsh net-dumpxml connor-lan
 ```
 
-<img width="867" height="687" alt="image" src="https://github.com/user-attachments/assets/01161aec-ca91-42f3-b207-262ef65a455c" />
+<img width="827" height="656" alt="image" src="https://github.com/user-attachments/assets/5bd80a1a-ef24-412b-abc0-434ceecc48a3" />
 
+### Commit everything
 
-
+```bash
+cd ~/sys350-terraform
+git add libvirt/main-libvirt.tf
+git commit -m "Add Terraform libvirt stack: NAT network with DHCP, storage pool, base and backing volumes, Ubuntu VM"
+git push
+```
 
