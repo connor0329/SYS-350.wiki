@@ -8,3 +8,226 @@ sudo wget http://192.168.3.205:3000/win2k25.qcow2 -O /opt/images/win2k25.qcow2
 sudo wget http://192.168.3.205:3000/win11.qcow2 -O /opt/images/win11.qcow2
 ```
 
+<img width="393" height="63" alt="image" src="https://github.com/user-attachments/assets/dc116a61-0678-4df0-9cce-1d16abb2d1c6" />
+
+## Create folder structure as well as adding new directory to Github repo
+
+```bash
+cd ~/sys350-terraform
+mkdir -p sys350-infra/windows-server sys350-infra/windows-client
+cd sys350-infra/windows-server
+```
+
+## Windows Server
+
+### Create main.tf for the Windows Server 
+
+```bash
+nano ~/sys350-terraform/sys350-infra/windows-server/main.tf
+```
+
+This is the file the builds the Windows Sever VM
+
+```bash
+# main.tf - Windows Server 2025 via libvirt provider
+
+terraform {
+  required_providers {
+    libvirt = {
+      source  = "dmacvicar/libvirt"
+      version = "~> 0.9"
+    }
+  }
+}
+
+provider "libvirt" {
+  uri = "qemu:///system"
+}
+
+# Copy the base image into the storage pool on apply, remove on destroy
+resource "terraform_data" "disk" {
+  input = {
+    name  = "${var.student_name}-${var.vm_name}"
+    image = var.image_path
+  }
+
+  provisioner "local-exec" {
+    command = "sudo cp ${var.image_path} /var/lib/libvirt/images/${var.student_name}-${var.vm_name}.qcow2"
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "sudo rm -f /var/lib/libvirt/images/${self.input.name}.qcow2"
+  }
+}
+
+# Create the VM
+resource "libvirt_domain" "windows_server" {
+  name        = "${var.student_name}-${var.vm_name}"
+  memory      = var.ram_size
+  memory_unit = "KiB"
+  vcpu        = var.cpu_cores
+  type        = "kvm"
+  autostart   = true
+
+  cpu = {
+    mode = "host-passthrough"
+  }
+
+  os = {
+    type         = "hvm"
+    type_arch    = "x86_64"
+    type_machine = "q35"
+    boot_devices = [{ dev = "hd" }]
+  }
+
+  features = {
+    acpi = true
+    apic = {}
+  }
+
+  devices = {
+    disks = [
+      {
+        source = {
+          file = {
+            file = "/var/lib/libvirt/images/${var.student_name}-${var.vm_name}.qcow2"
+          }
+        }
+        driver = {
+          type = "qcow2"
+        }
+        target = {
+          dev = "sda"
+          bus = "sata"
+        }
+      }
+    ]
+
+    interfaces = [
+      {
+        source = {
+          network = {
+            network = "default"
+          }
+        }
+        model = {
+          type = "e1000e"
+        }
+      }
+    ]
+
+    graphics = [
+      {
+        spice = {
+          auto_port = true
+          listen    = "0.0.0.0"
+        }
+      }
+    ]
+
+    serials = [
+      {
+        type = "pty"
+      }
+    ]
+
+    consoles = [
+      {
+        type = "pty"
+        target = {
+          type = "serial"
+          port = 0
+        }
+      }
+    ]
+  }
+
+  depends_on = [
+    terraform_data.disk
+  ]
+}
+```
+
+### Create variables.tf
+
+```bash
+nano ~/sys350-terraform/sys350-infra/windows-server/variables.tf
+```
+
+This file declares the settings that the Windows Server CM uses, such as **Student name, CPU cores, RAM, image path, and VM name. `main.tf` uses these variables (`var.<name>`) instead of fixed values.
+
+```bash
+# variables.tf - extracted from main.tf
+
+variable "student_name" {
+  type        = string
+  description = "Your student identifier (e.g., jsmith, mgarcia)"
+
+  validation {
+    condition     = can(regex("^[a-z]{2,10}$", var.student_name))
+    error_message = "Student name must be 2-10 lowercase letters."
+  }
+}
+
+variable "cpu_cores" {
+  description = "Number of CPU cores"
+  type        = number
+  default     = 4
+}
+
+variable "ram_size" {
+  description = "RAM in KiB (2097152 = 2 GB)"
+  type        = number
+  default     = 2097152
+}
+
+variable "image_path" {
+  description = "URL or path to the qcow2 base image"
+  type        = string
+  default     = "/opt/images/win2k25.qcow2"
+}
+
+variable "vm_name" {
+  description = "Name of the virtual machine"
+  type        = string
+  default     = "dc1"
+}
+```  
+
+### Create outputs.tf
+
+```bash
+nano ~/sys350-terraform/sys350-infra/windows-server/outputs.tf
+```
+
+This file tells Terraform what to print when `terraform apply` finishes
+
+```bash
+output "vm_name" {
+  value = "${var.student_name}-${var.vm_name}"
+}
+
+output "vnc_display" {
+  value = "virsh vncdisplay ${var.student_name}-${var.vm_name}"
+}
+```
+
+### Create terraform.tfvars
+
+```bash
+nano ~/sys350-terraform/sys350-infra/windows-server/terrafrom.tfvars
+```
+
+This holds fills in the personal settings for the VM like the **name, image, CPU count, RAM and VM name**
+
+```bash
+student_name = "connor"
+image_path   = "/opt/images/win2k25.qcow2"
+cpu_cores    = 4
+ram_size     = 2097152
+vm_name      = "dc1"
+```
+
+
+
