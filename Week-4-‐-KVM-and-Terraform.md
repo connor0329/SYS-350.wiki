@@ -229,5 +229,22 @@ ram_size     = 2097152
 vm_name      = "dc1"
 ```
 
+### Deployment and Verification 
+
+```bash
+cd ~/sys350-terraform/sys350-infra/windows-server
+terraform init
+terraform fmt
+terraform validate
+terraform plan
+terraform apply
+```
+
+<img width="588" height="366" alt="image" src="https://github.com/user-attachments/assets/63cab81e-3abd-402d-9196-4ddbf1c56018" />
+
+
+
+
+
 
 
