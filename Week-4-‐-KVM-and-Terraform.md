@@ -2,8 +2,6 @@
 
 ## Download Images 
 
-`blyke`
-
 ```bash
 sudo mkdir -p /opt/images
 sudo wget http://192.168.3.205:3000/win2k25.qcow2 -O /opt/images/win2k25.qcow2
