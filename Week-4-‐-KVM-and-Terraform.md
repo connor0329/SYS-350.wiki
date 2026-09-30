@@ -244,7 +244,39 @@ terraform apply
 
 <img width="503" height="106" alt="image" src="https://github.com/user-attachments/assets/bce4ea23-9de5-4e9d-a3ab-b39e024d84d5" />
 
+### Start the VM
 
+```bash
+virsh start connor-dc1
+virsh list --allcoc
+```
+
+<img width="475" height="71" alt="image" src="https://github.com/user-attachments/assets/7190805d-0615-4dea-958a-8bcb0d71aa65" />
+
+
+# Verify the VM
+
+```bash
+# Rubric asks for this (see note below)
+virsh vncdisplay connor-dc1
+
+# Shows the Spice address and port
+virsh domdisplay connor-dc1
+
+# VM's IP (Windows takes a minute or two to boot and get one)
+virsh domifaddr connor-dc1
+```
+
+<img width="670" height="143" alt="image" src="https://github.com/user-attachments/assets/a608e25f-0f10-4aa1-a6e9-721b3d1e36c7" />
+
+
+### Connect to the Windows Server using RDP
+
+The VM is on libvirt's default network, which only the lab server can reach. From my own computer I am sending RDP through an SSH tunnel. An SSH tunnel forwards a port on your computer to a port on the VM, going through the server
+
+```bash
+ssh -L 3389:<vm-ip>:3389 connor@<lab-server>
+```
 
 
 
