@@ -270,16 +270,25 @@ virsh domifaddr connor-dc1
 <img width="670" height="143" alt="image" src="https://github.com/user-attachments/assets/a608e25f-0f10-4aa1-a6e9-721b3d1e36c7" />
 
 
-### Connect to the Windows Server using RDP
+### Connect to the Windows Server using Spice
+
+Spice is a remote display protocol that lets you see and control a virtual machine's screen, keyboard, and mouse over a network. It's built into QEMU and fills the same role as RDP or VNC, but it's designed for VMs.
 
 > [!NOTE]
-> I'm on Mac
+> Link to virt view download https://virt-manager.org/download
 
-The VM is on libvirt's default network, which only the lab server can reach. From my own computer I am sending RDP through an SSH tunnel. An SSH tunnel forwards a port on your computer to a port on the VM, going through the server
+**virt-viewer is a program package that can speak Spice**
 
-```bash
-ssh -L 3389:<vm-ip>:3389 connor@<lab-server>
-```
+<img width="219" height="477" alt="image" src="https://github.com/user-attachments/assets/17c80a66-d9b7-4fd2-b4ff-fab7ea93eaf4" />
+
+<img width="1022" height="811" alt="image" src="https://github.com/user-attachments/assets/94f41200-7757-4759-a35c-4a0d992dee3a" />
+
+
+
+
+
+
+
 
 
 
