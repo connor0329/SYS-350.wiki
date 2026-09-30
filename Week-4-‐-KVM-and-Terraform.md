@@ -304,8 +304,10 @@ ls -lh /opt/images/
 
 ## Windows Client
 
+The Windows 11 client is a workstation that gets joined to the domain run by your Windows Server VM (dc1). The server provides Active Directory, DNS, and DHCP, and the client is the computer that uses those services the way a regular user's PC would
 
-
+> [!NOTE]
+> This does not happen this week as this week is more of a guide on how to deploy the VMs
 
 
 
