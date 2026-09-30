@@ -242,6 +242,7 @@ terraform apply
 
 <img width="588" height="366" alt="image" src="https://github.com/user-attachments/assets/63cab81e-3abd-402d-9196-4ddbf1c56018" />
 
+<img width="503" height="106" alt="image" src="https://github.com/user-attachments/assets/bce4ea23-9de5-4e9d-a3ab-b39e024d84d5" />
 
 
 
