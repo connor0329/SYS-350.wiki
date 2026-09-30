@@ -272,11 +272,15 @@ virsh domifaddr connor-dc1
 
 ### Connect to the Windows Server using RDP
 
+> [!NOTE]
+> I'm on Mac
+
 The VM is on libvirt's default network, which only the lab server can reach. From my own computer I am sending RDP through an SSH tunnel. An SSH tunnel forwards a port on your computer to a port on the VM, going through the server
 
 ```bash
 ssh -L 3389:<vm-ip>:3389 connor@<lab-server>
 ```
+
 
 
 
