@@ -335,6 +335,9 @@ vm_name      = "client1"
 Gitignore first then push
 
 ```bash
+
+nano ~/sys350-terraform/sys350-infra/.gitignore
+
 .terraform/
 terraform.tfstate
 terraform.tfstate.backup
