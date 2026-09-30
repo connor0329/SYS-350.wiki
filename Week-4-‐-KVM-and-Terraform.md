@@ -284,6 +284,26 @@ Spice is a remote display protocol that lets you see and control a virtual machi
 <img width="1022" height="811" alt="image" src="https://github.com/user-attachments/assets/94f41200-7757-4759-a35c-4a0d992dee3a" />
 
 
+### Destroy the VM
+
+```bash
+terraform destroy
+
+# VM gone
+virsh list --all
+
+# Copied image gone (should print nothing)
+ls /var/lib/libvirt/images/ | grep connor-dc1
+
+# Original image untouched
+ls -lh /opt/images/
+```
+
+<img width="1090" height="412" alt="image" src="https://github.com/user-attachments/assets/49fcafd6-b35b-42db-ad7a-4536b378a85d" />
+
+
+## Windows Client
+
 
 
 
