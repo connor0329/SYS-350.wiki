@@ -309,6 +309,53 @@ The Windows 11 client is a workstation that gets joined to the domain run by you
 > [!NOTE]
 > This does not happen this week as this week is more of a guide on how to deploy the VMs
 
+```bash
+cd ~/sys350-terraform/sys350-infra
+cp windows-server/main.tf windows-server/variables.tf windows-server/outputs.tf windows-client/
+```
+
+### Create windows-client/terraform.tfvars
+
+```bash
+nano ~/sys350-terraform/sys350-infra/windows-client/terraform.tfvars
+```
+
+**Variables that go in the `.tfvars` are below**
+
+```bash
+student_name = "connor"
+image_path   = "/opt/images/win11.qcow2"
+cpu_cores    = 2
+ram_size     = 4194304
+vm_name      = "client1"
+```
+
+## Github push
+
+Gitignore first then push
+
+```bash
+.terraform/
+terraform.tfstate
+terraform.tfstate.backup
+terraform.tfstate.*.backup
+*.backup
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+!terraform.tfvars
+```
+
+
+```bash
+cd ~/<journal-repo>
+git add sys350-infra/
+git commit -m "Add sys350-infra: Terraform configs for Windows Server 2025 and Windows 11 VMs with terraform_data disk copy"
+git push
+```
+
 
 
 
