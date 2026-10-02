@@ -17,5 +17,14 @@ ls -R
 
 <img width="372" height="198" alt="image" src="https://github.com/user-attachments/assets/a8d9d44a-d3a2-4ed4-8e5f-92b796d2e06b" />
 
-
+```bash
+lamp-stack/
+├── docker-compose.yml
+├── db/
+│   └── init.sql
+└── php/
+    ├── Dockerfile
+    └── src/
+        └── index.php
+```
 
