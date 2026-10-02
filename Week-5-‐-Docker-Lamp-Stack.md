@@ -12,6 +12,7 @@ scp scp lamp-stack.zip connor@<server-ip>:
 ssh connor@<server-ip>
 unzip lamp-stack.zip
 mv lamp-stack lamp-stack-terraform
+cd lamp-stack-terraform
 ls -R
 ```
 
@@ -27,4 +28,235 @@ lamp-stack/
     └── src/
         └── index.php
 ```
+
+## Docker Compose File
+
+```bash
+nano ~/lamp-stack-terraform/docker-compose.yml
+```
+
+```bash
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: myapp
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: apppassword
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - lamp-network
+
+  web:
+    build:
+      context: ./php
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - ./php/src:/var/www/html
+    depends_on:
+      - db
+    environment:
+      DB_HOST: db
+      DB_USER: appuser
+      DB_PASSWORD: apppassword
+      DB_NAME: myapp
+    networks:
+      - lamp-network
+
+volumes:
+  db_data:
+
+networks:
+  lamp-network:
+```
+
+### Start and test it
+
+```bash
+docker compose up -d
+docker compose ps
+curl http://localhost:8080
+```
+
+<img width="1196" height="910" alt="image" src="https://github.com/user-attachments/assets/3dbff02c-2745-498d-8795-658519fef542" />
+
+### Tear it down 
+
+```bash
+docker compose down -v
+```
+
+## Terraform files
+
+Create `main.tf`, `variables.tf`, `outputs.tf`, and `terraform.tfvars`
+
+### main.tf
+
+```bash
+nano ~/lamp-stack-terraform/main.tf
+```
+
+```bash
+# main.tf - LAMP Stack with Terraform (scalable)
+
+terraform {
+  required_providers {
+    docker = {
+      source  = "kreuzwerker/docker"
+      version = "~> 3.0"
+    }
+  }
+}
+
+provider "docker" {
+  host = "unix:///var/run/docker.sock"
+}
+
+# --- Singular resources (one per stack) ---
+
+resource "docker_network" "lamp_network" {
+  name   = "${var.student_name}-lamp-network"
+  driver = "bridge"
+}
+
+resource "docker_volume" "db_data" {
+  name = "${var.student_name}-db-data"
+}
+
+resource "docker_image" "mysql" {
+  name = "mysql:8.0"
+}
+
+resource "docker_image" "web" {
+  name = "${var.student_name}-lamp-web:latest"
+  build {
+    context    = abspath("${path.module}/php")
+    dockerfile = "Dockerfile"
+  }
+}
+
+resource "docker_container" "db" {
+  name  = "${var.student_name}-db"
+  image = docker_image.mysql.image_id
+
+  env = [
+    "MYSQL_ROOT_PASSWORD=${var.mysql_root_password}",
+    "MYSQL_DATABASE=${var.mysql_database}",
+    "MYSQL_USER=${var.mysql_user}",
+    "MYSQL_PASSWORD=${var.mysql_password}",
+  ]
+
+  volumes {
+    volume_name    = docker_volume.db_data.name
+    container_path = "/var/lib/mysql"
+  }
+
+  volumes {
+    host_path      = abspath("${path.module}/db/init.sql")
+    container_path = "/docker-entrypoint-initdb.d/init.sql"
+  }
+
+  networks_advanced {
+    name = docker_network.lamp_network.name
+  }
+}
+
+# --- Scalable resource (multiple instances) ---
+
+resource "docker_container" "web" {
+  count = var.web_count
+
+  name  = "${var.student_name}-web-${count.index}"
+  image = docker_image.web.image_id
+
+  ports {
+    internal = 80
+    external = var.web_port + count.index
+  }
+
+  volumes {
+    host_path      = abspath("${path.module}/php/src")
+    container_path = "/var/www/html"
+  }
+
+  env = [
+    "DB_HOST=${var.student_name}-db",
+    "DB_USER=${var.mysql_user}",
+    "DB_PASSWORD=${var.mysql_password}",
+    "DB_NAME=${var.mysql_database}",
+  ]
+
+  networks_advanced {
+    name = docker_network.lamp_network.name
+  }
+
+  depends_on = [docker_container.db]
+}
+```
+
+### variables.tf
+
+```bash
+nano ~/lamp-stack-terraform
+```
+
+```bash
+# variables.tf - All variable definitions for the LAMP stack
+
+variable "student_name" {
+  type        = string
+  description = "Your student identifier (e.g., jsmith, mgarcia)"
+
+  validation {
+    condition     = can(regex("^[a-z]{2,10}$", var.student_name))
+    error_message = "Student name must be 2-10 lowercase letters."
+  }
+}
+
+variable "web_port" {
+  description = "Host port for the web server"
+  type        = number
+  default     = 8080
+}
+
+variable "mysql_root_password" {
+  description = "MySQL root password"
+  type        = string
+  default     = "rootpassword"
+  sensitive   = true
+}
+
+variable "mysql_database" {
+  description = "MySQL database name"
+  type        = string
+  default     = "myapp"
+}
+
+variable "mysql_user" {
+  description = "MySQL application user"
+  type        = string
+  default     = "appuser"
+}
+
+variable "mysql_password" {
+  description = "MySQL application password"
+  type        = string
+  default     = "apppassword"
+  sensitive   = true
+}
+
+variable "web_count" {
+  description = "Number of web containers to deploy"
+  type        = number
+  default     = 1
+}
+```
+
+
+
 
