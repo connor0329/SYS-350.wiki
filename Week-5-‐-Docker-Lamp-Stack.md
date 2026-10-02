@@ -19,7 +19,7 @@ ls -R
 <img width="372" height="198" alt="image" src="https://github.com/user-attachments/assets/a8d9d44a-d3a2-4ed4-8e5f-92b796d2e06b" />
 
 ```bash
-lamp-stack/
+lamp-stack-terraform/
 ├── docker-compose.yml
 ├── db/
 │   └── init.sql
@@ -305,6 +305,24 @@ terraform.tfstate.*.backup
 crash.log
 ```
 
+### Tree
+
+```bash
+~/lamp-stack-terraform/
+├── docker-compose.yml
+├── main.tf
+├── variables.tf
+├── outputs.tf
+├── terraform.tfvars
+├── .gitignore
+├── db/
+│   └── init.sql
+└── php/
+    ├── Dockerfile
+    └── src/
+        └── index.php
+```
+
 ## Deploy, Scale, Destory
 
 ### Deploy one web container
@@ -319,8 +337,70 @@ curl http://localhost:8080
 
 <img width="997" height="456" alt="image" src="https://github.com/user-attachments/assets/e0da4789-a975-47b0-8b49-6d24260b2403" />
 
+### Scale to 10
+
+We are scaling the amount of web servers from 6-10. This would be so a site can handle more visitors at once and stay up if the server ever crashes.
+
+```bash
+nano ~/lamp-stack-terraform/terraform.tfvars
+```
+**Change the `web_count` to `10`**
+
+<img width="197" height="64" alt="image" src="https://github.com/user-attachments/assets/adad001e-77b4-45be-82dd-a79cd017d234" />
+
+**Apply the changes**
+
+```bash
+terraform apply
+docker ps --filter "name=connor"
+# Attempt to connect to each of the 10 web servers using each of their different ports
+for port in $(seq 8080 8089); do curl -s http://localhost:$port; echo; done
+terraform output
+```
+
+<img width="886" height="691" alt="image" src="https://github.com/user-attachments/assets/f3ca5534-66b3-4ed6-8f1e-683349feaaed" />
+
+### Scale back to 1
+
+```bash
+nano ~/lamp-stack-terraform/terraform.tfvars
+```
+
+**Change the `web_count` back to `1`**
+
+<img width="241" height="61" alt="image" src="https://github.com/user-attachments/assets/7eda527f-12e9-44aa-ba97-866ee865f540" />
 
 
+```bash
+terraform apply
+```
+
+### Destroy everything
+
+```bash
+terraform destroy
+docker ps -a --filter "name=connor"
+```
+
+<img width="930" height="456" alt="image" src="https://github.com/user-attachments/assets/a724dda2-da06-467b-83aa-2792b804d441" />
+
+## Push to Github
+
+### Copy lamp stack folder into github journal repo
+
+```bash
+cp -r ~/lamp-stack-terraform ~/<journal-repo>/
+cd ~/<journal-repo>
+rm -rf lamp-stack-terraform/.terraform lamp-stack-terraform/terraform.tfstate*
+```
+
+### Push it 
+
+```bash
+git add lamp-stack-terraform
+git commit -m "Add lamp-stack-terraform: LAMP stack in Docker Compose and Terraform with count-based scaling"
+git push
+```
 
 
 
