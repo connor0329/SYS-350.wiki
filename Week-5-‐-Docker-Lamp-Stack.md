@@ -202,7 +202,7 @@ resource "docker_container" "web" {
 ### variables.tf
 
 ```bash
-nano ~/lamp-stack-terraform
+nano ~/lamp-stack-terraform/variables.tf
 ```
 
 ```bash
