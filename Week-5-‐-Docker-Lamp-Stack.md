@@ -257,6 +257,71 @@ variable "web_count" {
 }
 ```
 
+### outputs.tf
+
+```bash
+nano ~/lamp-stack-terraform/outputs.tf
+```
+
+```bash
+output "web_urls" {
+  description = "URLs for all web containers"
+  value = [
+    for i in range(var.web_count) :
+    "http://localhost:${var.web_port + i}"
+  ]
+}
+
+output "container_names" {
+  description = "Names of all web containers"
+  value       = docker_container.web[*].name
+}
+```
+
+### terraform.tfvars
+
+```bash
+nano ~/lamp-stack-terraform/terraform.tfvars
+```
+
+```bash
+student_name = "connor"
+web_port     = 8080
+web_count    = 1
+```
+
+### .gitignore
+
+```bash
+nano ~/lamp-stack-terraform/.gitignore
+```
+
+```bash
+terraform.tfvars
+.terraform/
+terraform.tfstate
+terraform.tfstate.backup
+terraform.tfstate.*.backup
+crash.log
+```
+
+## Deploy, Scale, Destory
+
+### Deploy one web container
+
+```bash
+terraform init
+terraform plan
+terraform apply
+docker ps --filter "name=connor"
+curl http://localhost:8080
+```
+
+<img width="997" height="456" alt="image" src="https://github.com/user-attachments/assets/e0da4789-a975-47b0-8b49-6d24260b2403" />
+
+
+
+
 
 
 
