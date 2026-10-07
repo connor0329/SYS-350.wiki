@@ -56,3 +56,8 @@ variable "student_name" {
 
 Tells terraform which three plugins to download and defines the name prefix 
 
+| Plugin | Source | What it does | Why we need it |
+|---|---|---|---|
+| docker | `kreuzwerker/docker` | Lets Terraform talk to Docker on the server | Creates the three networks and all the containers |
+| libvirt | `dmacvicar/libvirt` | Lets Terraform talk to KVM | Creates the VM network, the Ubuntu disks, and all three VMs |
+| tls | `hashicorp/tls` | Generates an SSH key pair | The public half goes on the Ubuntu VM at first boot, so you can log in with the private half |
