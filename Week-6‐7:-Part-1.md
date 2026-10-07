@@ -238,3 +238,33 @@ locals {
 | `variable "win11_image_path"` | Where the Windows 11 image is | Gets copied to make the Windows 11 VM's disk |
 | `locals` / `os_defaults` | A hardware profile for each OS type: CPU count, memory, disk type, network card, and boot method | Windows and Ubuntu need different virtual hardware, so it's written once here instead of repeated per VM |
 | `locals` / `vms` | Combines your `vms` entries with the matching profile | Fills in anything you left out with the profile's default, and converts memory from MB to the unit KVM expects |
+
+## Write to `terraform.tfvars`
+
+> !NOTE
+> Make sure to download the cloud image and put it in /opt/images directory; File: https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img
+
+```bash
+nano ~/enterprise-build/terraform.tfvars
+```
+
+```bash
+# terraform.tfvars: student A example (connor)
+
+student_name = "connor"
+
+# Docker segments. Each becomes connor-NAME-net
+networks = ["devops", "internal", "web"]
+
+# KVM NAT subnet third octet. Student A uses 50, Student B uses 51.
+corp_octet = 50
+
+win_server_image_path = "/opt/images/win2k25.qcow2"
+win11_image_path      = "/opt/images/win11.qcow2"
+
+
+# services and vms are added in Lessons 4-6
+# services = { ... }
+# vms      = { ... }
+```
+
