@@ -91,3 +91,18 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 ```
+
+## Append `main.tf` 
+
+
+| Block | What it is | Why we need it |
+|---|---|---|
+| `variable "services"` | The list of Docker containers, each with an image, a network, ports, and optional environment values | Lets you add or remove a container by editing `terraform.tfvars` instead of `main.tf` |
+| `variable "vms"` | The list of VMs, each with an OS type and optional memory and CPU count | Same idea for VMs. It also rejects any OS type other than `win-server`, `win11`, or `ubuntu-server` |
+| `variable "networks"` | The list of Docker network names (`devops`, `internal`, `web`) | Each name becomes one network, such as `connor-devops-net` |
+| `variable "corp_octet"` | One number that sets the VM network's address range (50 gives 192.168.50.0/24) | Keeps two students on one server from using the same address range |
+| `variable "cloud_image_path"` | Where the Ubuntu image is | The Ubuntu VM's disk is built from it |
+| `variable "win_server_image_path"` | Where the Windows Server image is | Gets copied to make the Windows Server VM's disk |
+| `variable "win11_image_path"` | Where the Windows 11 image is | Gets copied to make the Windows 11 VM's disk |
+| `locals` / `os_defaults` | A hardware profile for each OS type: CPU count, memory, disk type, network card, and boot method | Windows and Ubuntu need different virtual hardware, so it's written once here instead of repeated per VM |
+| `locals` / `vms` | Combines your `vms` entries with the matching profile | Fills in anything you left out with the profile's default, and converts memory from MB to the unit KVM expects |
