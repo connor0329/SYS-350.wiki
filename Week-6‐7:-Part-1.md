@@ -12,7 +12,7 @@ touch main.tf terraform.tfvars
 ### Start of `main.tf` 
 
 ```bash
-nano ~/enterprise-build
+nano ~/enterprise-build/main.tf
 ```
 
 ```bash
@@ -53,3 +53,6 @@ variable "student_name" {
   }
 }
 ```
+
+Tells terraform which three plugins to download and defines the name prefix 
+
