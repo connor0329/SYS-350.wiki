@@ -261,10 +261,12 @@ corp_octet = 50
 
 win_server_image_path = "/opt/images/win2k25.qcow2"
 win11_image_path      = "/opt/images/win11.qcow2"
-
+cloud_image_path = "/opt/images/ubuntu-26.04-server-cloudimg-amd64.img"
 
 # services and vms are added in Lessons 4-6
 # services = { ... }
 # vms      = { ... }
 ```
+
+
 
