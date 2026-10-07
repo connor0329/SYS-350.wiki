@@ -94,6 +94,8 @@ override.tf.json
 
 ## Append `main.tf` 
 
+Append the main config file with settings that `terrafrom.tfvars` will fill in. Also adds a hardware profile for each OS
+
 
 | Block | What it is | Why we need it |
 |---|---|---|
