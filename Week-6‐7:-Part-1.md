@@ -337,4 +337,42 @@ resource "docker_container" "service" {
 | `restart = "unless-stopped"` | Restarts the container automatically if it crashes or the server reboots | Keeps your services running unless you stop them yourself |
 
 
+### Add Gitea to `terraform.tfvars`
+
+```bash
+# terraform.tfvars: add services
+
+services = {
+  gitea = {
+    image   = "gitea/gitea:latest"
+    network = "devops"
+    ports = [
+      { internal = 3000, external = 3000 }
+    ]
+  }
+}
+```
+
+### Plan, apply, verify
+
+```bash
+terraform plan
+terraform apply
+
+# Containers running
+docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+
+# Networks created
+docker network ls --filter name=connor
+
+terraform state list
+```
+
+<img width="998" height="446" alt="image" src="https://github.com/user-attachments/assets/1b30a207-fcb9-408f-a202-a09c2f335c0e" />
+
+### Access the Gitea Web interface
+
+On a browser access `http://<server_ip>:3000`
+
+<img width="703" height="900" alt="image" src="https://github.com/user-attachments/assets/22d85528-f8dc-4908-b57e-e60dbbdd5f66" />
 
