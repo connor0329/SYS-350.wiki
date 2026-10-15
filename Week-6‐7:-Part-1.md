@@ -268,5 +268,18 @@ cloud_image_path = "/opt/images/ubuntu-26.04-server-cloudimg-amd64.img"
 # vms      = { ... }
 ```
 
+You create the 3 image paths 
+
+1. Windows Server
+2. Windows 11
+3. Ubuntu
+
+### Check
+
+```bash
+terraform validate
+terraform plan
+```
+
 
 
