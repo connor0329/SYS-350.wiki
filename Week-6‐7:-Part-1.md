@@ -415,3 +415,8 @@ services = {
   }
 }
 ```
+
+**MySQL** - a database server that stores WordPress posts, users, and settings  
+
+**WordPress** - a website builder that connects to MySQL container by name (`connor-mysql`) over the shared `connor-web-net` network 
+
