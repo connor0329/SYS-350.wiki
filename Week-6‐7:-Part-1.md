@@ -376,3 +376,42 @@ On a browser access `http://<server_ip>:3000`
 
 <img width="703" height="900" alt="image" src="https://github.com/user-attachments/assets/22d85528-f8dc-4908-b57e-e60dbbdd5f66" />
 
+## WordPress, MySQL, and the rest
+
+### Append services in `terraform.tfavrs`
+
+```bash
+# terraform.tfvars: extend services
+
+services = {
+  gitea = {
+    image   = "gitea/gitea:latest"
+    network = "devops"
+    ports   = [{ internal = 3000, external = 3000 }]
+  }
+
+  mysql = {
+    image   = "mysql:8.0"
+    network = "web"
+    ports   = [{ internal = 3306, external = 3006 }]
+    env = {
+      MYSQL_ROOT_PASSWORD = "rootpass"
+      MYSQL_DATABASE      = "wordpress"
+      MYSQL_USER          = "wpuser"
+      MYSQL_PASSWORD      = "wppass"
+    }
+  }
+
+  wordpress = {
+    image   = "wordpress:latest"
+    network = "web"
+    ports   = [{ internal = 80, external = 3007 }]
+    env = {
+      WORDPRESS_DB_HOST     = "connor-mysql"
+      WORDPRESS_DB_USER     = "wpuser"
+      WORDPRESS_DB_PASSWORD = "wppass"
+      WORDPRESS_DB_NAME     = "wordpress"
+    }
+  }
+}
+```
