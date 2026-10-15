@@ -281,5 +281,60 @@ terraform validate
 terraform plan
 ```
 
+<img width="899" height="120" alt="image" src="https://github.com/user-attachments/assets/9e64d6b4-dc15-44bb-84a2-2740b3c2658f" />
+
+## Docker networks and Gitea
+
+A **Docker Network** is a private connection between containers. Containers that are on the same network can talk to each other  
+
+**Gitea** is a self hosted git service, that is basically a small github run on your server
+
+### Append to main.tf 
+
+```bash
+# main.tf: Phase 3, Docker networks and containers
+
+resource "docker_network" "segment" {
+  for_each = toset(var.networks)
+
+  name   = "${var.student_name}-${each.value}-net"
+  driver = "bridge"
+}
+
+resource "docker_container" "service" {
+  for_each = var.services
+
+  name  = "${var.student_name}-${each.key}"
+  image = each.value.image
+
+  networks_advanced {
+    name = "${var.student_name}-${each.value.network}-net"
+  }
+
+  dynamic "ports" {
+    for_each = each.value.ports
+    content {
+      internal = ports.value.internal
+      external = ports.value.external
+    }
+  }
+
+  env = [for k, v in each.value.env : "${k}=${v}"]
+
+  restart = "unless-stopped"
+}
+```    
+
+| Block | What it is | Why we need it |
+|---|---|---|
+| `resource "docker_network" "segment"` | Creates one Docker network for each name in the `networks` list | Gives you three separate networks (`connor-devops-net`, `connor-internal-net`, `connor-web-net`), so containers on different ones can't talk to each other |
+| `resource "docker_container" "service"` | Creates one container for each entry in the `services` list in `terraform.tfvars` | One block handles every container, so adding a service never means writing a new block, only adding an entry to `terraform.tfvars` |
+| `name` | Builds each container's name as `connor-` plus the entry's short name | Gives every container your prefix, such as `connor-gitea` |
+| `image` | The Docker image the container runs | Comes from the `image` value in each `terraform.tfvars` entry |
+| `networks_advanced` | Attaches the container to one of the three networks | Puts each container on the network named in its `terraform.tfvars` entry |
+| `dynamic "ports"` | Opens the container's ports on the server, only if the entry lists any | Lets you reach the service in a browser at `server-ip:port` |
+| `env` | Passes settings into the container, such as database passwords | MySQL and WordPress need these to connect to each other. Gitea doesn't use any |
+| `restart = "unless-stopped"` | Restarts the container automatically if it crashes or the server reboots | Keeps your services running unless you stop them yourself |
+
 
 
