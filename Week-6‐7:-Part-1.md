@@ -602,3 +602,110 @@ runcmd:
   - systemctl restart sshd
   - echo "${hostname} - SYS-350 Enterprise VM" > /etc/motd
 ```
+
+cloud-init-server.yaml is the setup instructions the Ubuntu VM follows on its very first boot
+
+### Append the cloud-init disk and Ubuntu volumes
+
+```bash
+nano ~/enterprise-build/main.tf
+```
+
+```bash
+resource "libvirt_cloudinit_disk" "init" {
+  for_each = { for k, v in local.vms : k => v if v.cloud_init }
+
+  name = "${each.key}-cloudinit.iso"
+
+  # templatefile() replaces ${hostname}, ${student_name}, ${ssh_public_key}
+  # before the YAML is written onto the ISO.
+  user_data = templatefile("${path.module}/cloud-init-server.yaml", {
+    hostname       = each.key
+    student_name   = var.student_name
+    ssh_public_key = tls_private_key.deploy.public_key_openssh
+  })
+
+  # instance-id changes per VM key so cloud-init runs on each new disk.
+  meta_data = yamlencode({
+    instance-id    = "${each.key}-cloudinit"
+    local-hostname = each.key
+  })
+}
+
+resource "libvirt_volume" "ubuntu_base" {
+  for_each = { for k, v in local.vms : k => v if v.cloud_init }
+
+  name = "${each.key}-base.qcow2"
+  pool = "default"
+
+  target = {
+    format = { type = "qcow2" }
+  }
+
+  create = {
+    content = {
+      url = each.value.image
+    }
+  }
+}
+
+resource "libvirt_volume" "vm_disk" {
+  for_each = { for k, v in local.vms : k => v if v.cloud_init }
+
+  name     = "${each.key}.qcow2"
+  pool     = "default"
+  capacity = 21474836480 # 20 GB thin provisioned
+
+  target = {
+    format = { type = "qcow2" }
+  }
+
+  backing_store = {
+    path   = libvirt_volume.ubuntu_base[each.key].path
+    format = { type = "qcow2" }
+  }
+}
+```
+
+| Block | What it is | Why we need it |
+|---|---|---|
+| `resource "libvirt_cloudinit_disk" "init"` | Builds a small disk holding your filled-in `cloud-init-server.yaml` | The Ubuntu VM reads it on first boot to set its name, create your user, add the SSH key, and install packages |
+| `user_data` | Fills `${hostname}`, `${student_name}`, and `${ssh_public_key}` into the YAML | Puts your real values in before the file goes onto the disk |
+| `meta_data` | Gives each VM a unique ID | Makes first-boot setup run once per new VM and not again on reboots |
+| `resource "libvirt_volume" "ubuntu_base"` | Copies the Ubuntu image into the `default` pool | Gives the VM disk a clean starting copy without touching the original in `/opt/images/` |
+| `resource "libvirt_volume" "vm_disk"` | The Ubuntu VM's own 20 GB disk, built on top of the base copy | Stores only what changes, so it starts out nearly empty and saves space |
+| `for_each = { ... if v.cloud_init }` | Appears in all three blocks | Builds these only for Ubuntu VMs. Windows can't use cloud-init and gets a full disk copy in step 18 instead |
+
+### Append the Windows disk copy
+
+```bash
+nano ~/enterprise-build/main.tf
+```
+
+```bash
+resource "terraform_data" "windows_disk" {
+  for_each = { for k, v in local.vms : k => v if !v.cloud_init }
+
+  input = {
+    name  = each.key
+    image = each.value.image
+  }
+
+  provisioner "local-exec" {
+    command = "sudo cp ${each.value.image} /var/lib/libvirt/images/${each.key}.qcow2"
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "sudo rm -f /var/lib/libvirt/images/${self.input.name}.qcow2"
+  }
+}
+```
+
+| Block | What it is | Why we need it |
+|---|---|---|
+| `resource "terraform_data" "windows_disk"` | A block that runs commands on the server instead of creating something through a plugin | Windows can't use cloud-init or the Ubuntu-style disk, so each Windows VM gets a full copy of its image made by a command |
+| `for_each = { ... if !v.cloud_init }` | Runs only for VMs that don't use cloud-init | Makes one copy per Windows VM and skips Ubuntu |
+| `input` | Saves each VM's name and image path | The delete command at destroy time needs the name, and by then this is the only place it can read it from |
+| First `provisioner "local-exec"` | Runs `sudo cp` to copy the image to `/var/lib/libvirt/images/<vm-name>.qcow2` | Each VM gets its own disk, and the original in `/opt/images/` is never changed |
+| Second `provisioner "local-exec"` (`when = destroy`) | Runs `sudo rm -f` on that copy | Deletes the copy when the VM is removed, so the 40–50 GB files don't pile up |
