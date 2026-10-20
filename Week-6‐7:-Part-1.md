@@ -548,3 +548,57 @@ output "deploy_private_key_pem" {
 | `libvirt_network.corp` | A private network named `connor-corp-lan` (192.168.50.0/24) that hands out addresses automatically | Lets `connor-win-srv`, `connor-win11`, and `connor-ubuntu-srv` ping each other and reach the internet through the server |
 | `tls_private_key.deploy` | Generates an SSH key pair | The public half is installed on `connor-ubuntu-srv` at first boot, so you can log in with the private half instead of a password |
 | `output "deploy_private_key_pem"` | Makes the private key available to save to a file | `ssh` needs the key as a file to log in. It's marked sensitive so Terraform doesn't print it on screen |
+
+### Generate the password hash
+
+This sets the login password for your connor user and the root user on the Ubuntu VM. Cloud-init applies it on first boot. `cloud-init-server.yaml` eventually gets committed to GitHub, and the hash keeps the real password out of that file
+
+```bash
+openssl passwd -6
+```
+
+**Take note of the hash**
+
+### Create `cloud-init-server.yaml`
+
+```bash
+nano ~/enterprise-build/cloud-init-server.yaml
+```
+
+```bash
+#cloud-config
+# cloud-init-server.yaml: Part I, no Docker packages yet
+# Paste the openssl passwd -6 hash you generated into hashed_passwd
+# and the root line below. Keep the $6$ prefix and full hash string.
+# First line MUST be #cloud-config or cloud-init ignores this file.
+hostname: ${hostname}
+fqdn: ${hostname}.local
+
+users:
+  - default
+  - name: ${student_name}
+    gecos: "Student User"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    groups: users, admin
+    shell: /bin/bash
+    lock_passwd: false
+    hashed_passwd: $6$rounds=65536$REPLACE_SALT$REPLACE_HASH
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+ssh_pwauth: true
+
+package_update: true
+packages:
+  - openssh-server
+  - curl
+  - wget
+  - vim
+  - git
+  - net-tools
+
+runcmd:
+  - echo 'root:$6$rounds=65536$REPLACE_SALT$REPLACE_HASH' | chpasswd -e
+  - systemctl restart sshd
+  - echo "${hostname} - SYS-350 Enterprise VM" > /etc/motd
+```
