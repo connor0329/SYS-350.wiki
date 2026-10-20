@@ -453,3 +453,9 @@ A response is not expected from attempting to reach the MySQL container using on
 
 The services to be added are `drawio`, `vaultwarden`, `stirlingpdf`, `privatebin`
 
+| Service | Container name | What it does | Port |
+|---|---|---|---|
+| Draw.io | `connor-drawio` | A diagram editor for flowcharts and network diagrams, running in the browser | 3001 |
+| Vaultwarden | `connor-vaultwarden` | A self-hosted password manager that works with the Bitwarden apps | 3002 |
+| StirlingPDF | `connor-stirlingpdf` | A set of PDF tools (merge, split, convert, compress) that runs on your own server instead of an outside website | 3003 |
+| PrivateBin | `connor-privatebin` | A place to share text snippets that are encrypted in your browser before they're sent, so the server can't read them | 3004 |
