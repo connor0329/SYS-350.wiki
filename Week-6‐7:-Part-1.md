@@ -911,3 +911,36 @@ vms = {
 terraform validate
 terraform plan
 ```
+
+## Deploy and verify
+
+### Append outputs to `main.tf`
+
+```bash
+# main.tf: Phase 5, outputs
+
+output "docker_services" {
+  description = "Docker services deployed on the host"
+  value = {
+    for name, svc in var.services : name => {
+      container = "${var.student_name}-${name}"
+      image     = svc.image
+      network   = "${var.student_name}-${svc.network}-net"
+      ports     = [for p in svc.ports : "${p.external}->${p.internal}"]
+    }
+  }
+}
+
+output "kvm_vms" {
+  description = "KVM virtual machines"
+  value = {
+    for name, vm in libvirt_domain.ubuntu : name => "ubuntu | ${vm.memory / 1024}MB | ${vm.vcpu} vCPU"
+  }
+  depends_on = [libvirt_domain.windows]
+}
+
+output "corp_network" {
+  description = "KVM NAT network"
+  value       = libvirt_network.corp.name
+}
+```
