@@ -880,3 +880,34 @@ resource "libvirt_domain" "ubuntu" {
 | `serials` and `consoles` | Adds a text console to the VM | A backup way into the VM if the network isn't working |
 | `depends_on` | Makes each VM wait for its disks to exist | Stops Terraform from trying to start a VM before its disk is ready |
 | `for_each = { ... if v.uefi }` / `{ ... if v.cloud_init }` | Which entries each block builds | Sends Windows entries to the first block and Ubuntu entries to the second |
+
+### Add the VMs to `terraform.tfvars`
+
+```bash
+nano ~/enterprise-build/terraform.tfvars
+```
+
+```bash
+# terraform.tfvars: add vms (Student A example)
+
+vms = {
+  "connor-win-srv" = {
+    os = "win-server"
+  }
+  "connor-win11" = {
+    os = "win11"
+  }
+  "connor-ubuntu-srv" = {
+    os        = "ubuntu-server"
+    memory_mb = 2048
+    vcpu      = 1
+  }
+}
+```
+
+### Check
+
+```bash
+terraform validate
+terraform plan
+```
