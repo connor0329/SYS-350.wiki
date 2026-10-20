@@ -451,4 +451,5 @@ A response is not expected from attempting to reach the MySQL container using on
 
 ## Add new services to `terraform.tfvars`
 
-The services to be added are `drawio`, `vaultwarden`, `stirlingpdf`, ``
+The services to be added are `drawio`, `vaultwarden`, `stirlingpdf`, `privatebin`
+
