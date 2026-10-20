@@ -420,3 +420,31 @@ services = {
 
 **WordPress** - a website builder that connects to MySQL container by name (`connor-mysql`) over the shared `connor-web-net` network 
 
+#### Apply and verify
+
+```bash
+terraform apply
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+```
+
+<img width="698" height="72" alt="image" src="https://github.com/user-attachments/assets/c571b6c5-55ec-4eb2-ac73-24246fb69dcc" />
+
+
+### Isolation Check
+
+This is needed to prove the three networks actually keep the the containers apart, so a container on one network can't reach a container on another. 
+
+```bash
+# From the host: get the MySQL container IP on the web segment
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' connor-mysql
+
+# Try to reach MySQL from a container on a different network
+docker run --rm --network connor-devops-net curlimages/curl \
+  curl -m 3 http://<mysql-ip>:3306 || echo "Blocked (expected)"
+```
+
+<img width="893" height="90" alt="image" src="https://github.com/user-attachments/assets/29e08b6d-93f0-4b1b-8142-e9cbf5bc4f65" />
+
+
+A response is not expected from attempting to reach the MySQL container using one of our other containers
+
