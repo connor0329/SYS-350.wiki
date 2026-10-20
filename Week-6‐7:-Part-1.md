@@ -498,4 +498,7 @@ terraform plan     # should say 4 to add
 terraform apply
 ```
 
+<img width="1025" height="497" alt="image" src="https://github.com/user-attachments/assets/b59058cf-f03f-40bc-8c5a-0033f667ada6" />
+
+## The VMs
 
