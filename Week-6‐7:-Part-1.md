@@ -709,3 +709,174 @@ resource "terraform_data" "windows_disk" {
 | `input` | Saves each VM's name and image path | The delete command at destroy time needs the name, and by then this is the only place it can read it from |
 | First `provisioner "local-exec"` | Runs `sudo cp` to copy the image to `/var/lib/libvirt/images/<vm-name>.qcow2` | Each VM gets its own disk, and the original in `/opt/images/` is never changed |
 | Second `provisioner "local-exec"` (`when = destroy`) | Runs `sudo rm -f` on that copy | Deletes the copy when the VM is removed, so the 40–50 GB files don't pile up |
+
+### Append both VM blocks 
+
+```bash
+nano ~/enterprise-build/main.tf
+```
+
+```bash
+# main.tf: Phase 4b, domains (libvirt 0.9 assignment syntax)
+# Nested objects use = { ... }, not blocks. Memory is KiB via memory_unit.
+# type = "kvm" is required. Cloud-init attaches as a cdrom disk, not cloudinit=.
+# tls_private_key.deploy is declared in the SSH Keys section above.
+
+resource "libvirt_domain" "windows" {
+  for_each = { for k, v in local.vms : k => v if v.uefi }
+
+  name        = each.key
+  memory      = each.value.memory
+  memory_unit = "KiB"
+  vcpu        = each.value.vcpu
+  type        = "kvm"
+  autostart   = true
+  running     = true
+
+  features = {
+    acpi = true
+    apic = {}
+    smm  = { state = "on" }
+  }
+
+  os = {
+    type            = "hvm"
+    type_arch       = "x86_64"
+    type_machine    = "q35"
+    firmware        = "efi"
+    loader          = each.value.loader
+    loader_readonly = "yes"
+    loader_type     = "pflash"
+    loader_format   = "raw"
+    nv_ram = {
+      nv_ram          = "/var/lib/libvirt/qemu/nvram/${each.key}_VARS.fd"
+      template        = each.value.nvram_tmpl
+      template_format = "raw"
+      format          = "raw"
+    }
+    boot_devices = [{ dev = "hd" }]
+  }
+
+  devices = {
+    disks = [{
+      source = {
+        file = {
+          file = "/var/lib/libvirt/images/${each.key}.qcow2"
+        }
+      }
+      driver = { type = "qcow2" }
+      target = {
+        dev = each.value.disk_dev
+        bus = each.value.disk_bus
+      }
+    }]
+    interfaces = [{
+      model = { type = each.value.nic }
+      source = {
+        network = { network = libvirt_network.corp.name }
+      }
+    }]
+    graphics = [{
+      vnc = { auto_port = true }
+    }]
+    serials = [{ type = "pty" }]
+    consoles = [{
+      type   = "pty"
+      target = { type = "serial", port = 0 }
+    }]
+  }
+
+  depends_on = [terraform_data.windows_disk]
+}
+
+resource "libvirt_domain" "ubuntu" {
+  for_each = { for k, v in local.vms : k => v if v.cloud_init }
+
+  name        = each.key
+  memory      = each.value.memory
+  memory_unit = "KiB"
+  vcpu        = each.value.vcpu
+  type        = "kvm"
+  autostart   = true
+  running     = true
+
+  features = {
+    acpi = true
+    apic = {}
+  }
+
+  os = {
+    type         = "hvm"
+    type_arch    = "x86_64"
+    type_machine = "q35"
+    boot_devices = [{ dev = "hd" }]
+  }
+
+  devices = {
+    disks = [
+      {
+        source = {
+          volume = {
+            pool   = "default"
+            volume = libvirt_volume.vm_disk[each.key].name
+          }
+        }
+        driver = { type = "qcow2" }
+        target = {
+          dev = each.value.disk_dev
+          bus = each.value.disk_bus
+        }
+      },
+      {
+        source = {
+          file = {
+            file = libvirt_cloudinit_disk.init[each.key].path
+          }
+        }
+        target = {
+          dev = "sdb"
+          bus = "sata"
+        }
+        device = "cdrom"
+      }
+    ]
+    interfaces = [{
+      model = { type = each.value.nic }
+      source = {
+        network = { network = libvirt_network.corp.name }
+      }
+    }]
+    graphics = [{
+      vnc = { auto_port = true }
+    }]
+    serials = [{ type = "pty" }]
+    consoles = [{
+      type   = "pty"
+      target = { type = "serial", port = 0 }
+    }]
+  }
+
+  depends_on = [
+    libvirt_volume.vm_disk,
+    libvirt_cloudinit_disk.init
+  ]
+}
+```
+
+| Block | What it is | Why we need it |
+|---|---|---|
+| `resource "libvirt_domain" "windows"` | Creates the two Windows VMs (`connor-win-srv` and `connor-win11`) | Turns each Windows entry in `vms` into a running VM |
+| `resource "libvirt_domain" "ubuntu"` | Creates the Ubuntu VM (`connor-ubuntu-srv`) | Turns the Ubuntu entry in `vms` into a running VM |
+| `memory`, `memory_unit`, `vcpu` | How much memory and how many CPU cores each VM gets | Comes from the OS profile in Lesson 3, or from your overrides in `terraform.tfvars` |
+| `autostart` and `running` | Starts the VM now, and again after the server reboots | Without `running = true`, the VM would be created switched off |
+| `features` | Basic hardware features the guest needs (power management, interrupts) | Windows also gets `smm`, which its secure boot firmware requires |
+| `os` (Windows) | Boots with UEFI firmware, using the OVMF files from the profile | Modern Windows needs UEFI to boot |
+| `os` (Ubuntu) | Boots the older BIOS way | The Ubuntu cloud image boots fine without UEFI |
+| `nv_ram` (Windows only) | A small file per VM where the firmware saves its settings | Keeps each Windows VM's boot settings separate |
+| `disks` (Windows) | Attaches the full disk copy that step 18 made | Windows has no separate volume block, so it points straight at the copied file |
+| `disks` (Ubuntu) | Attaches two disks: the VM disk from step 17, and the cloud-init disk as a CD-ROM | The VM boots from the first and reads its setup from the second |
+| `interfaces` | Connects the VM to `connor-corp-lan` | Puts all three VMs on the same network so they can ping each other |
+| `graphics` | Adds a VNC screen to the VM | Lets you see the VM's display if you need to |
+| `serials` and `consoles` | Adds a text console to the VM | A backup way into the VM if the network isn't working |
+| `depends_on` | Makes each VM wait for its disks to exist | Stops Terraform from trying to start a VM before its disk is ready |
+| `for_each = { ... if v.uefi }` / `{ ... if v.cloud_init }` | Which entries each block builds | Sends Windows entries to the first block and Ubuntu entries to the second |
