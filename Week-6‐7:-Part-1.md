@@ -459,3 +459,43 @@ The services to be added are `drawio`, `vaultwarden`, `stirlingpdf`, `privatebin
 | Vaultwarden | `connor-vaultwarden` | A self-hosted password manager that works with the Bitwarden apps | 3002 |
 | StirlingPDF | `connor-stirlingpdf` | A set of PDF tools (merge, split, convert, compress) that runs on your own server instead of an outside website | 3003 |
 | PrivateBin | `connor-privatebin` | A place to share text snippets that are encrypted in your browser before they're sent, so the server can't read them | 3004 |
+
+```bash
+  drawio = {
+    image   = "jgraph/drawio:latest"
+    network = "devops"
+    ports   = [{ internal = 8080, external = 3001 }]
+  }
+
+  vaultwarden = {
+    image   = "vaultwarden/server:latest"
+    network = "internal"
+    ports   = [{ internal = 80, external = 3002 }]
+    env = {
+      ADMIN_TOKEN                    = "sys350-lab-token"
+      I_REALLY_WANT_VOLATILE_STORAGE = "true"
+    }
+  }
+
+  stirlingpdf = {
+    image   = "frooodle/s-pdf:latest"
+    network = "internal"
+    ports   = [{ internal = 8080, external = 3003 }]
+  }
+
+  privatebin = {
+    image   = "privatebin/nginx-fpm-alpine:latest"
+    network = "internal"
+    ports   = [{ internal = 8080, external = 3004 }]
+  }
+```
+
+### Validate, plan and apply
+
+```bash
+terraform validate
+terraform plan     # should say 4 to add
+terraform apply
+```
+
+
