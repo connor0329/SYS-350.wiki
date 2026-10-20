@@ -502,3 +502,49 @@ terraform apply
 
 ## The VMs
 
+### Append the network and SSH key to `main.tf`
+
+```bash
+nano ~/enterprise-build/main.tf
+```
+
+```bash
+# main.tf: Phase 4, libvirt network, cloud-init, volumes, domains
+
+resource "libvirt_network" "corp" {
+  name      = "${var.student_name}-corp-lan"
+  autostart = true
+
+  forward = {
+    mode = "nat"
+  }
+
+  ips = [{
+    address = "192.168.${var.corp_octet}.1"
+    prefix  = 24
+    family  = "ipv4"
+    dhcp = {
+      ranges = [{
+        start = "192.168.${var.corp_octet}.100"
+        end   = "192.168.${var.corp_octet}.254"
+      }]
+    }
+  }]
+}
+
+resource "tls_private_key" "deploy" {
+  algorithm = "ED25519"
+}
+
+# Optional output so you can save the private key locally:
+output "deploy_private_key_pem" {
+  value     = tls_private_key.deploy.private_key_pem
+  sensitive = true
+}
+```
+
+| Block | What it is | Why we need it |
+|---|---|---|
+| `libvirt_network.corp` | A private network named `connor-corp-lan` (192.168.50.0/24) that hands out addresses automatically | Lets `connor-win-srv`, `connor-win11`, and `connor-ubuntu-srv` ping each other and reach the internet through the server |
+| `tls_private_key.deploy` | Generates an SSH key pair | The public half is installed on `connor-ubuntu-srv` at first boot, so you can log in with the private half instead of a password |
+| `output "deploy_private_key_pem"` | Makes the private key available to save to a file | `ssh` needs the key as a file to log in. It's marked sensitive so Terraform doesn't print it on screen |
