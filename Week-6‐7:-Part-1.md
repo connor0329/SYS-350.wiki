@@ -448,3 +448,7 @@ docker run --rm --network connor-devops-net curlimages/curl \
 
 A response is not expected from attempting to reach the MySQL container using one of our other containers
 
+
+## Add new services to `terraform.tfvars`
+
+The services to be added are `drawio`, `vaultwarden`, `stirlingpdf`, ``
