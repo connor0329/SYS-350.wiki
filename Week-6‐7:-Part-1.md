@@ -179,7 +179,7 @@ locals {
       disk_bus   = "sata"
       disk_dev   = "sda"
       nic        = "e1000e"
-      uefi       = true
+      uefi       = false
       loader     = "/usr/share/OVMF/OVMF_CODE_4M.ms.fd"
       nvram_tmpl = "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"
       cloud_init = false
@@ -723,7 +723,7 @@ nano ~/enterprise-build/main.tf
 # tls_private_key.deploy is declared in the SSH Keys section above.
 
 resource "libvirt_domain" "windows" {
-  for_each = { for k, v in local.vms : k => v if v.uefi }
+  for_each = { for k, v in local.vms : k => v if !v.uefi }
 
   name        = each.key
   memory      = each.value.memory
@@ -733,27 +733,51 @@ resource "libvirt_domain" "windows" {
   autostart   = true
   running     = true
 
-  features = {
+  cpu = {
+    mode = "host-passthrough"
+  }
+
+  clock = {
+    offset = "localtime"
+    timer  = [{ name = "hypervclock", present = "yes" }]
+  }
+
+ features = {
     acpi = true
     apic = {}
-    smm  = { state = "on" }
-  }
+    smm  = each.value.uefi ? { state = "on" } : null
+    hyper_v = {
+      mode        = "custom"
+      relaxed     = { state = "on" }
+      vapic       = { state = "on" }
+      spinlocks   = { state = "on", retries = 4095 }
+      vp_index    = { state = "on" }
+      runtime     = { state = "on" }
+      synic       = { state = "on" }
+      stimer      = { state = "on", direct = { state = "on" } }
+      frequencies = { state = "on" }
+      tlb_flush   = { state = "on", direct = { state = "on" } }
+      ipi         = { state = "on" }
+      evmcs       = { state = "on" }
+    }
+  }  
 
   os = {
     type            = "hvm"
     type_arch       = "x86_64"
     type_machine    = "q35"
-    firmware        = "efi"
-    loader          = each.value.loader
-    loader_readonly = "yes"
-    loader_type     = "pflash"
-    loader_format   = "raw"
-    nv_ram = {
+    # Firmware attaches only when the OS profile is UEFI (win11)
+    firmware        = each.value.uefi ? "efi" : null
+    loader          = each.value.uefi ? each.value.loader : null
+    loader_readonly = each.value.uefi ? "yes" : null
+    loader_type     = each.value.uefi ? "pflash" : null
+    loader_format   = each.value.uefi ? "raw" : null
+    nv_ram = each.value.uefi ? {
       nv_ram          = "/var/lib/libvirt/qemu/nvram/${each.key}_VARS.fd"
       template        = each.value.nvram_tmpl
       template_format = "raw"
       format          = "raw"
-    }
+    } : null
     boot_devices = [{ dev = "hd" }]
   }
 
@@ -779,6 +803,16 @@ resource "libvirt_domain" "windows" {
     graphics = [{
       vnc = { auto_port = true }
     }]
+
+     tpms = [{
+      model = "tpm-crb"
+      backend = {
+        emulator = {
+          version = "2.0"
+        }
+      }
+    }]
+
     serials = [{ type = "pty" }]
     consoles = [{
       type   = "pty"
