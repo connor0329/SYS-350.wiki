@@ -944,3 +944,20 @@ output "corp_network" {
   value       = libvirt_network.corp.name
 }
 ```
+
+## Fully apply
+
+```bash
+terraform apply
+```
+
+## Verfication
+
+```bash
+docker ps
+docker network ls --filter name=connor
+virsh list --all
+virsh net-list --all
+virsh domifaddr connor-ubuntu-srv
+terraform state list
+```
