@@ -995,3 +995,121 @@ virsh net-list --all
 virsh domifaddr connor-ubuntu-srv
 terraform state list
 ```
+
+<img width="1182" height="744" alt="image" src="https://github.com/user-attachments/assets/bed7c3da-b551-4835-98d6-b9b2e6d75f4f" />
+
+### Browser checks
+
+#### Gitea
+
+<img width="698" height="918" alt="image" src="https://github.com/user-attachments/assets/46df501d-4842-409f-8d8f-bd8a1c97826f" />
+
+#### Draw.io
+
+<img width="702" height="909" alt="image" src="https://github.com/user-attachments/assets/286ee28d-8e2e-4842-9e0b-65d45d2f0ea4" />
+
+#### Vaultwarden 
+
+<img width="684" height="785" alt="image" src="https://github.com/user-attachments/assets/ae3aa589-9222-44c4-88f9-c6e55451b0a5" />
+
+#### StirlingPDF
+
+<img width="519" height="698" alt="image" src="https://github.com/user-attachments/assets/7f2262fa-f3ad-4d06-8962-ebf6667c8152" />
+
+#### PrivateBin
+
+<img width="685" height="899" alt="image" src="https://github.com/user-attachments/assets/01c0e81e-45b9-43b5-a601-f69f47bd720f" />
+
+#### WordPress
+
+<img width="535" height="795" alt="image" src="https://github.com/user-attachments/assets/14150b0a-c169-40fd-b88f-02057bfff585" />
+
+### Isolation test
+
+```bash
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' connor-mysql
+docker run --rm --network connor-devops-net curlimages/curl \
+  curl -m 3 http://<mysql-ip>:3306 || echo "Blocked (expected)"
+```
+
+<img width="1136" height="69" alt="image" src="https://github.com/user-attachments/assets/2ccfb830-eebc-4de2-8df3-f97549c233d2" />
+
+### Ubuntu login
+
+```bash
+terraform output -raw deploy_private_key_pem > deploy_key
+chmod 600 deploy_key
+ssh -i deploy_key connor@<ubuntu-ip>
+cloud-init status
+```
+
+<img width="688" height="703" alt="image" src="https://github.com/user-attachments/assets/661acb31-0d16-4c38-a1d3-1b42dd506000" />
+
+### Windows access via RDP
+
+Use the following command to obtain the IP addresses of the windows VMs
+
+```bash
+virsh -c qemu:///system net-dhcp-leases connor-corp-lan
+```
+
+<img width="1089" height="98" alt="image" src="https://github.com/user-attachments/assets/84197cd3-ce8f-4fa4-9907-9953c587007a" />
+
+#### Next step
+
+```bash
+virsh -c qemu:///system vncdisplay connor-win-srv
+virsh -c qemu:///system vncdisplay connor-win11
+```
+
+**Take note of the last digit after 127.0.0.<here>**
+
+<img width="615" height="74" alt="image" src="https://github.com/user-attachments/assets/8ee0d961-f5b3-4e72-8a45-00eff855ab8f" />
+
+
+#### Open tunnel
+
+```bash
+ssh -L 5910:localhost:5900 -L 5911:localhost:5901 connor@<server-ip>
+```
+
+#### Using RealVNC Connect, connect to both boxes 
+
+Use these addresses:
+
+`vnc://localhost:5910`
+`vnc://localhost:5911`
+
+#### Proof
+
+<img width="913" height="624" alt="image" src="https://github.com/user-attachments/assets/e9363886-c2a2-4f8a-b57a-28a01af1f363" />
+
+<img width="1024" height="764" alt="image" src="https://github.com/user-attachments/assets/d1c1f76c-59e0-45f7-a680-b27672e8e23f" />
+
+### Add/Remove Demo
+
+```bash
+nano ~/enterprise-build/terraform.tfvars
+```
+
+<img width="540" height="510" alt="image" src="https://github.com/user-attachments/assets/2e86a8d5-1b52-4beb-a69a-25669b4c68e7" />
+
+```bash
+terraform apply
+```
+
+<img width="671" height="853" alt="image" src="https://github.com/user-attachments/assets/9f5eb95d-394b-44ce-898a-a849d57b07d6" />
+
+## Github push
+
+```bash
+cp -r ~/enterprise-build ~/sys350-terraform/
+cd ~/sys350-terraform
+rm -rf enterprise-build/.terraform    # the downloaded plugins: large, and ignored anyway
+git add enterprise-build
+git commit -m "Add enterprise-build: Terraform Docker services and KVM VMs (Module 5 Part I)"
+git push
+```
+
+
+
