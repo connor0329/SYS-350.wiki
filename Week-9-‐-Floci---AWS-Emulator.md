@@ -82,3 +82,342 @@ provider "aws" {
 | `access_key`/`secret_key = "test"` | floci accepts any credentials, but the provider refuses to run without some. |
 | `skip_*` flags | Stop the provider from checking these credentials with real AWS, which would fail. |
 | `s3_use_path_style` | Uses `localhost:4566/bucket-name` instead of `bucket-name.localhost`, which wouldn't resolve. |
+
+
+## Create a static website Part 1
+
+### Making the website files 
+
+```bash
+# Create the site directory
+mkdir ~/sys350-terraform/floci-aws/site
+
+# The page served for the index document
+
+cat > site/index.html <<'HTML'
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>SYS-350 Course Site</title></head>
+<body>
+  <h1>Hello from S3!</h1>
+  <p>This file lives on disk and is uploaded by Terraform.</p>
+</body>
+</html>
+HTML
+
+# The page the website configuration names as the error document
+
+cat > site/error.html <<'HTML'
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>404 - Not Found</title></head>
+<body>
+  <h1>404 - Page Not Found</h1>
+  <p>The requested key does not exist in this bucket.</p>
+</body>
+</html>
+HTML
+```
+
+## Additional Terraform configuration #2
+
+```bash
+# Create the S3 bucket
+resource "aws_s3_bucket" "website" {
+  bucket = "my-course-website"
+}
+
+# Enable versioning
+resource "aws_s3_bucket_versioning" "website" {
+  bucket = aws_s3_bucket.website.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# Configure static website hosting
+resource "aws_s3_bucket_website_configuration" "website" {
+  bucket = aws_s3_bucket.website.id
+  index_document {
+    suffix = "index.html"
+  }
+  error_document {
+    key = "error.html"
+  }
+}
+
+# Upload the local files to the bucket
+resource "aws_s3_object" "index" {
+  bucket       = aws_s3_bucket.website.id
+  key          = "index.html"
+  source       = "${path.module}/site/index.html"
+  source_hash  = filemd5("${path.module}/site/index.html")
+  content_type = "text/html"
+}
+
+# The website configuration points error_document at this key
+resource "aws_s3_object" "error" {
+  bucket       = aws_s3_bucket.website.id
+  key          = "error.html"
+  source       = "${path.module}/site/error.html"
+  source_hash  = filemd5("${path.module}/site/error.html")
+  content_type = "text/html"
+}
+```
+
+| Resource | What it does |
+|---|---|
+| `aws_s3_bucket` | Creates the bucket, the container that holds the files. |
+| `aws_s3_bucket_versioning` | Keeps old copies of a file when you overwrite it. |
+| `aws_s3_bucket_website_configuration` | Tells S3 which file to serve as the home page (`index.html`) and which to serve on errors (`error.html`). |
+| `aws_s3_object` (index) | Uploads `site/index.html` into the bucket. |
+| `aws_s3_object` (error) | Uploads `site/error.html` into the bucket. |
+| `source` | Points Terraform at the file on disk, so page content stays in files instead of in the HCL. |
+| `source_hash` | The file's MD5 checksum. If you edit a page, the next plan sees the change and re-uploads it. |
+| `content_type` | Labels the file as `text/html` so browsers show it as a page instead of downloading it. |
+
+### Deploy and test
+
+```bash
+terraform init
+terraform apply -auto-approve
+
+# Both objects should be in state
+terraform state list | grep aws_s3_object
+aws_s3_object.error
+aws_s3_object.index
+
+# Test the website (path-style access)
+curl http://localhost:4566/my-course-website/index.html
+curl http://localhost:4566/my-course-website/error.html
+
+# Test with virtual-hosted-style (Host header)
+curl -H "Host: my-course-website.s3.amazonaws.com" \
+     http://localhost:4566/
+```
+
+<img width="1468" height="586" alt="image" src="https://github.com/user-attachments/assets/cf0683ae-edfe-4e2d-b3e8-234b5744577e" />
+
+## DynamoDB + Lamba
+
+`DynamoDB`: Amazon’s managed NoSQL database. It stores data as items in a table, and each item is looked up by a key (here, id). There are no fixed columns or SQL, and AWS handles the servers and scaling for you  
+
+`Lamba`: Amazon’s serverless functions. You upload code, and AWS runs it only when something triggers it, like a web request or a new file. There’s no server for you to manage, and you pay only for the time the code actually runs.
+
+### Package the Lamba function
+
+```bash
+# The handler file (handler = lambda_function.lambda_handler)
+
+mkdir ~/sys350-terraform/floci-aws/lamba
+cat > lambda/lambda_function.py <<'PY'
+def lambda_handler(event, context):
+    return {"statusCode": 200, "body": "ok"}
+PY
+
+# Zip it into lambda.zip next to main.tf
+cd lambda && zip ../lambda.zip lambda_function.py
+cd ..
+``` 
+
+### Additional terraform configuration #3
+
+```bash
+nano ~/sys350-terraform/floci-aws/main.tf
+```
+
+```bash
+# DynamoDB Table
+resource "aws_dynamodb_table" "items" {
+  name         = "CourseItems"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+}
+
+# IAM role for the Lambda execution
+resource "aws_iam_role" "lambda" {
+  name = "lambda-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+    }]
+  })
+}
+
+# Lambda Function
+resource "aws_lambda_function" "api" {
+  function_name = "items-api"
+  role          = aws_iam_role.lambda.arn
+  runtime       = "python3.12"
+  handler       = "lambda_function.lambda_handler"
+  filename      = "${path.module}/lambda.zip"
+}
+```
+
+| Resource | What it does |
+|---|---|
+| `aws_dynamodb_table` | A NoSQL table called `CourseItems`. Every row needs an `id`, and `"S"` means `id` is a string. `PAY_PER_REQUEST` means you don't have to set a capacity up front. |
+| `aws_iam_role` | A role the Lambda service is allowed to take on. A function can't run without one. |
+| `aws_lambda_function` | Uploads `lambda.zip` and runs it on Python 3.12. `handler` says which file and function to call: `lambda_function.py` and `lambda_handler()`. |
+
+### Verify resources 
+
+```bash
+terraform apply -auto-approve
+
+# Check floci health (shows all services)
+curl http://localhost:4566/_floci/health | python3 -m json.tool
+
+# Point the AWS CLI at floci with dummy credentials
+export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
+
+# List DynamoDB tables
+aws dynamodb list-tables --endpoint-url http://localhost:4566
+```
+
+<img width="951" height="870" alt="image" src="https://github.com/user-attachments/assets/66be7e97-f1cb-4ebd-899d-ce10715579f1" />
+
+## EC2 Instances
+
+An `EC2 instance` is a virtual server you rent from AWS: you pick an image (the OS) and a size, and it boots for you to log into and run software. Here, floci fakes that by running each “instance” as a Docker container on your lab server, so your Terraform launches, replaces, and SSHes into it exactly as it would on real AWS.
+
+### Additional terraform configuration #4
+
+```bash
+nano ~/sys350-terraform/floci-aws/main.tf
+```
+
+Add `ec2` to the `endpoints` block in your provider configuration 
+
+```bash
+  endpoints {
+    s3      = "http://localhost:4566"
+    dynamodb = "http://localhost:4566"
+    lambda  = "http://localhost:4566"
+    iam     = "http://localhost:4566"
+    # New for this lesson:
+    ec2     = "http://localhost:4566"
+  }
+```
+
+### Additional terraform configuration #5 (AMI lookup)
+
+```bash
+nano ~/sys350-terraform/floci-aws/main.tf
+```
+
+An `AMI` (Amazon Machine Image) is the base OS image an EC2 instance boots from, like an ISO or template for a VM. The lookup is a data block that searches for an existing image matching your filter, here the newest Amazon Linux 2023, and gives you its ID, so you don’t have to hardcode one.
+
+```bash
+# Look up the latest Amazon Linux 2023 AMI
+data "aws_ami" amazon_linux {
+  most_recent = true
+  owners      = ["amazon"]
+
+  filter {
+    name   = "name"
+    values = ["al2023-ami-2023*-kernel-*-x86_64"]
+  }
+}
+```
+
+### Security Group and Instance 
+
+```bash
+nano ~/sys350-terraform/floci-aws/main.tf
+```
+
+Create a security group that allows inbound HTTP, then launch an instance using the resolved AMI:
+
+```bash
+resource "aws_security_group" "web" {
+  name        = "web-sg"
+  description = "Allow HTTP"
+
+  ingress {
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_instance" "web" {
+  ami                    = data.aws_ami.amazon_linux.id
+  instance_type          = "t3.micro"
+  vpc_security_group_ids = [aws_security_group.web.id]
+
+  tags = {
+    Name = "test-web"
+  }
+}
+```
+
+### Deploy and verify
+
+```bash
+terraform apply -auto-approve
+
+# Check instance state from Terraform
+terraform state show aws_instance.web | grep -E "instance_state|public_ip|private_ip"
+
+# Inspect with the AWS CLI pointed at floci
+aws ec2 describe-instances --endpoint-url http://localhost:4566
+
+# Find the instance's backing container (named <floci-container-name>-ec2-i-<instance-id>)
+docker ps | grep ec2-i-
+docker exec <container-id> cat /etc/os-release
+```
+
+<img width="1470" height="363" alt="image" src="https://github.com/user-attachments/assets/4c328a60-44a3-4062-872c-c141e224f2c6" />
+
+### SSH into the instance 
+
+#### Generate key pair
+
+```bash
+cd ~/sys350-terraform/floci-aws
+ssh-keygen -t ed25519 -f lab-key -N ""
+```
+
+#### Additional terraform configuration #6 (Appending key pair)
+
+```bash
+resource "aws_key_pair" "lab" {
+  key_name   = "lab-key"
+  public_key = file("${path.module}/lab-key.pub")
+}
+```
+In `main.tf`, specifically, `aws_instance.web`, add:
+  `key_name = aws_key_pair.lab.key_name`
+
+<img width="446" height="160" alt="image" src="https://github.com/user-attachments/assets/2dd4aaeb-4fec-4bec-96da-ed2f7c525101" />
+
+### Apply + Verify
+
+```bash
+# Find the instance's backing container and its SSH port
+terraform apply -auto-approve
+docker ps | grep ec2-i-
+docker port floci-ec2-i-<instance-id>
+```
+
+<img width="1466" height="114" alt="image" src="https://github.com/user-attachments/assets/3fca663c-c62e-4b7d-b42c-366436f7b83e" />
+
+
