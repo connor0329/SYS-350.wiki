@@ -518,3 +518,88 @@ SELECT * FROM students;
 
 ## PHP + Apache on EC2
 
+
+```bash
+nano ~/sys350-terraform/floci-aws/main.tf
+```
+
+```bash
+resource "aws_instance" "php" {
+  ami                    = data.aws_ami.amazon_linux.id
+  instance_type          = "t3.micro"
+  vpc_security_group_ids = [aws_security_group.web.id]
+
+  # user_data runs inside the container at boot
+  user_data = <<-EOF
+              #!/bin/bash
+              dnf install -y httpd php php-mysqlnd
+              cat > /var/www/html/index.php <<'PHP'
+              <?php
+              echo "<h1>Hello from PHP " . phpversion() . " on Apache</h1>";
+              ?>
+              PHP
+              mkdir -p /run/php-fpm
+              /usr/sbin/php-fpm --nodaemonize &
+              sleep 1
+              sed -i 's/^Listen 80$/Listen 8080/' /etc/httpd/conf/httpd.conf
+              /usr/sbin/httpd
+              echo "PHP-APP-READY" > /tmp/php-ready
+              EOF
+
+  tags = {
+    Name = "php-web"
+  }
+}
+```
+
+| Line | What it does |
+|---|---|
+| `dnf install -y httpd php php-mysqlnd` | Installs Apache, PHP, and PHP's MySQL driver. |
+| `cat > ... <<'PHP'` | Writes `index.php`, a page that prints the PHP version. |
+| `mkdir -p /run/php-fpm` + `php-fpm --nodaemonize &` | Starts PHP-FPM, the program that actually runs `.php` files, in the background. Apache passes PHP requests to it. |
+| `sed ... Listen 8080` | Moves Apache from port 80 to 8080. Inside the container, floci's metadata service already holds port 80. |
+| `/usr/sbin/httpd` | Starts Apache by its full path. The container has no `systemctl`. |
+| `echo PHP-APP-READY > /tmp/php-ready` | Leaves a marker file so you can tell the script finished. |
+
+### Deploy and verify
+
+```bash
+terraform apply
+
+# Wait about 45 seconds for user_data to run, then find the container
+docker ps | grep ec2-i-
+
+# Confirm the marker file exists (user_data finished)
+docker exec <container-id> cat /tmp/php-ready
+
+# Verify the PHP page is served
+docker exec <container-id> curl -s http://localhost:8080/
+```
+
+<img width="1470" height="399" alt="image" src="https://github.com/user-attachments/assets/fc49ac65-709b-49fc-8e7e-d444f676df50" />
+
+## Github .gitignore and push
+
+```bash
+nano ~/sys350-terraform/floci-aws/.gitignore
+```
+
+**Add** this line :  `lab-key`
+
+```bash
+git add floci-aws
+git commit -m "Module 8 enrichment: local AWS with floci"
+git push
+```
+
+## Cleanup
+
+```bash
+cd floci-aws
+terraform destroy
+docker compose down
+docker ps -a | grep ec2-i-     # should print nothing
+```
+
+<img width="680" height="590" alt="image" src="https://github.com/user-attachments/assets/378d4b70-8daf-4659-b81b-119b030c8356" />
+
