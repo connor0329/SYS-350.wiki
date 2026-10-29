@@ -420,4 +420,101 @@ docker port floci-ec2-i-<instance-id>
 
 <img width="1466" height="114" alt="image" src="https://github.com/user-attachments/assets/3fca663c-c62e-4b7d-b42c-366436f7b83e" />
 
+### SSH into the instance
+
+```bash
+ssh -i lab-key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -p 2200 root@localhost
+cat /etc/hostname
+cat /etc/os-release | head -2
+```
+
+<img width="1063" height="286" alt="image" src="https://github.com/user-attachments/assets/1f9e81c4-a02c-44c4-b9a1-3404b591d02c" />
+
+## RDS Databases
+
+`RDS` is AWS’s managed database service: you ask for a database like Postgres or MySQL, and AWS runs the server, backups, and patching for you. In this lab, floci stands in for AWS, so your Terraform’s aws_db_instance starts a real Postgres container on your server that you connect to with psql and query like any real database.
+
+### Additional terraform configuration #7 (RDS endpoint addition + PostgreSQL instance)
+
+```bash
+nano ~/sys350-terraform/floci-aws/nano.tf
+```
+
+```bash
+# Add rds to the endpoints block
+  endpoints {
+    s3       = "http://localhost:4566"
+    dynamodb = "http://localhost:4566"
+    lambda   = "http://localhost:4566"
+    iam      = "http://localhost:4566"
+    ec2      = "http://localhost:4566"
+    # New for this lesson:
+    rds      = "http://localhost:4566"
+  }
+
+# Create a PostgreSQL database
+resource "aws_db_instance" "postgres" {
+  identifier     = "student-postgres"
+  engine         = "postgres"
+  engine_version = "16.3"
+  instance_class = "db.t3.micro"
+
+  allocated_storage = 20
+  db_name           = "appdb"
+  username          = "admin"
+  password          = "StudentPass123!"
+
+  skip_final_snapshot = true
+}
+
+# Output the endpoint so you know where to connect
+output "db_endpoint" {
+  value = aws_db_instance.postgres.endpoint
+}
+```
+
+### Apply + Check status and read endpoint
+
+```bash
+terraform apply
+
+# Watch the status until it reports available
+aws rds describe-db-instances --endpoint-url http://localhost:4566
+
+# Read the connection details from Terraform output
+terraform output db_endpoint
+```
+
+<img width="548" height="53" alt="image" src="https://github.com/user-attachments/assets/21ee6d86-3419-49af-a250-0219a9341996" />
+
+### Connect and run queries 
+
+```bash
+# Connect with psql (port 7001 is mapped to the host in Lesson 2)
+docker run --rm -i --network host postgres:16-alpine \
+  psql "host=127.0.0.1 port=7001 user=admin dbname=appdb password=StudentPass123!"
+```
+
+#### Running the queries
+
+Once connected, you have a real PostgreSQL 16 container. Create a table, insert rows, and query them
+
+```sql
+-- Create a table
+CREATE TABLE students (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(50),
+  enrolled DATE DEFAULT CURRENT_DATE
+);
+
+-- Insert rows
+INSERT INTO students (name) VALUES ('Alice'), ('Bob');
+
+-- Query them back
+SELECT * FROM students;
+```
+
+<img width="767" height="542" alt="image" src="https://github.com/user-attachments/assets/ed299152-1c6e-4066-9ccc-9a483c9705d0" />
+
+## PHP + Apache on EC2
 
