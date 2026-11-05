@@ -316,7 +316,7 @@ git push origin main
 # Not red. Not green. No run to open.
 ```
 
-<img width="752" height="859" alt="image" src="https://github.com/user-attachments/assets/c1b68316-9045-459a-9d48-56bf6ce3e215" />
+<img width="747" height="353" alt="image" src="https://github.com/user-attachments/assets/f292a9bf-b638-4f9b-a580-f4cdbfc4bb8b" />
 
 
 ```bash
@@ -327,4 +327,5 @@ git push origin cicd-floci
 ```
 
 
+<img width="743" height="705" alt="image" src="https://github.com/user-attachments/assets/6b0b6c27-bb9e-4252-8238-95084b0b41f5" />
 
