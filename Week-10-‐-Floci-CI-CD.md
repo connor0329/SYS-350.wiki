@@ -329,3 +329,44 @@ git push origin cicd-floci
 
 <img width="743" height="705" alt="image" src="https://github.com/user-attachments/assets/6b0b6c27-bb9e-4252-8238-95084b0b41f5" />
 
+## Break it on purpose # 1, Formatting
+
+Break formatting on one line: change `bucket = "${var.student_name}-course-website"` to `bucket="${var.student_name}-course-website"`. Basically just strip the spaces before and after the `=` sign.
+
+```bash
+terraform fmt -check -recursive 
+```
+
+
+### Push it 
+
+```bash
+git add cicd-floci/main.tf
+git commit -m "Break formatting on purpose"
+git push
+```
+
+<img width="760" height="758" alt="image" src="https://github.com/user-attachments/assets/bd339fa9-2754-4012-a401-05bb219604a0" />
+
+### Fix it 
+
+`terraform fmt` puts the spacing back for you
+
+```bash
+cd cicd-floci
+terraform fmt
+cd ..
+git add cicd-floci/main.tf
+git commit -m "Fix formatting"
+git push
+```
+
+<img width="753" height="548" alt="image" src="https://github.com/user-attachments/assets/e0151d27-c6c9-4f55-a05d-f384d0fc629e" />
+
+## Break it on purpose # 2, validation
+
+
+
+
+
+
