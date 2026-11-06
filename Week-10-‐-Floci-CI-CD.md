@@ -268,6 +268,9 @@ on:
 jobs:
   terraform:
     runs-on: ubuntu-latest
+    defaults:
+      run: 
+        working-directory: cicd-floci 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -276,7 +279,7 @@ jobs:
         uses: hashicorp/setup-terraform@v4
 
       - name: Check formatting
-        run: terraform fmt -check -recursive
+        run: terraform fmt -check -recursive 
 
       - name: Initialize
         run: terraform init -input=false
@@ -364,6 +367,139 @@ git push
 <img width="753" height="548" alt="image" src="https://github.com/user-attachments/assets/e0151d27-c6c9-4f55-a05d-f384d0fc629e" />
 
 ## Break it on purpose # 2, validation
+
+Change one occurrence of `var.student_name` to `var.student_nam`
+
+```bash
+terraform validate -no-color
+```
+
+<img width="713" height="114" alt="image" src="https://github.com/user-attachments/assets/a3524fd9-d7cf-4638-8097-b32b11298163" />
+
+
+### Push it 
+
+```bash
+git add cicd-floci/main.tf
+git commit -m "Break variable name on purpose"
+git push
+```
+
+<img width="756" height="849" alt="image" src="https://github.com/user-attachments/assets/030ccde2-fc61-40e4-a405-0d052d1f53fd" />
+
+### Fix it 
+
+Change `var.student_nam` back to `var.student_name`, then push
+
+```bash
+git add cicd-floci/main.tf
+git commit -m "Fix variable name"
+git push
+```
+
+<img width="752" height="538" alt="image" src="https://github.com/user-attachments/assets/948818ab-47a9-49e0-8068-a3a03bf3ee36" />
+
+## Appending floci to the Pipeline
+
+Add the below steps to `cicd.yml`
+
+```bash
+nano ~/sys350-terraform/.github/workflows/cicd.yml
+```
+
+```bash
+      - name: Start floci
+        run: |
+          docker run -d --name floci -p 4566:4566 \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -e FLOCI_SERVICES_UI_ENABLED=false \
+            floci/floci:latest
+          echo "Waiting for floci..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:4566/_floci/health > /dev/null; then
+              echo "floci is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "floci did not become healthy in time" >&2
+          exit 1
+
+      - name: Plan
+        run: terraform plan -no-color -input=false -out=tfplan
+```
+
+| Config | What it does |
+|---|---|
+| `name: Start floci` | Adds the step that starts the AWS emulator inside the runner. |
+| `docker run -d` | Starts the container in the background so the step can continue. |
+| `--name floci` | Names the container `floci`. |
+| `-p 4566:4566` | Makes floci reachable at `localhost:4566`, the address used in `main.tf`. |
+| `-v /var/run/docker.sock:/var/run/docker.sock` | Gives floci access to Docker so it can start the container that runs the Lambda function. |
+| `-e FLOCI_SERVICES_UI_ENABLED=false` | Turns off floci's web console so it doesn't download a second image at startup. |
+| `floci/floci:latest` | Sets the image to run. |
+| `for i in $(seq 1 30); do` | Repeats the health check up to 30 times. |
+| `curl -sf http://localhost:4566/_floci/health > /dev/null` | Checks whether floci is ready and discards the response. `-s` hides progress output, and `-f` makes curl fail on an HTTP error. |
+| `sleep 2` | Waits 2 seconds between checks, giving floci up to about 60 seconds to start. |
+| `exit 0` | Passes the step as soon as floci is healthy. |
+| `exit 1` | Fails the step if floci never becomes healthy, so Plan doesn't run. |
+| `>&2` | Sends the failure message to the error output. |
+| `name: Plan` | Adds the step that works out what Terraform would create. |
+| `terraform plan` | Compares the config with the current state and lists the changes. |
+| `-no-color` | Removes color codes so the Actions log is easier to read and search. |
+| `-input=false` | Stops Terraform from asking for input, which would hang the job. |
+| `-out=tfplan` | Saves the plan to a file named `tfplan` so the Apply step in Lesson 5 can use that exact plan. |
+
+### Push it 
+
+```bash
+cd ~/sys350-terraform
+git add .github/workflows/cicd.yml
+git commit -m "Add Start floci and Plan steps"
+git push
+```
+
+<img width="747" height="911" alt="image" src="https://github.com/user-attachments/assets/42b0e26a-d7f1-432c-88d2-fd4687478917" />
+
+### Break it on purpose # 3, Missing skip flag
+
+**File:** `main.tf`
+
+Delete the `skip_requesting_account_id = true` line from the provider block
+
+### Push it 
+
+```bash
+git add cicd-floci/main.tf
+git commit -m "Remove skip_requesting_account_id on purpose"
+git push
+```
+
+<img width="757" height="907" alt="image" src="https://github.com/user-attachments/assets/8772ad26-ba80-46c5-95ee-010bb1a017cd" />
+
+Check **formatting**, **Initialize**, and **Validate configuration** should pass because the config is still well formed, but Plan goes red. Without that line, Terraform asks real AWS who owns the fake test credentials, and AWS rejects them
+
+### Fix it 
+
+Put the line back in the same spot
+
+<img width="701" height="653" alt="image" src="https://github.com/user-attachments/assets/42d0e1bc-f0a8-4460-b592-ca058b471984" />
+
+```bash
+git add cicd-floci/main.tf
+git commit -m "Restore skip_requesting_account_id"
+git push
+```
+
+<img width="759" height="605" alt="image" src="https://github.com/user-attachments/assets/a64ebbd9-4c82-44d8-96b3-f8854e1adfa1" />
+
+
+## Apply + Verify 
+
+
+
+
+
 
 
 
