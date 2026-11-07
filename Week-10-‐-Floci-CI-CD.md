@@ -407,7 +407,7 @@ Add the below steps to `cicd.yml`
 nano ~/sys350-terraform/.github/workflows/cicd.yml
 ```
 
-```bash
+```yaml
       - name: Start floci
         run: |
           docker run -d --name floci -p 4566:4566 \
@@ -496,13 +496,194 @@ git push
 
 ## Apply + Verify 
 
+### Append 4 steps to cicd yaml file
+
+```bash
+nano ~/sys350-terraform/.github/workflows/cicd.yml
+```
+
+```yaml
+      - name: Apply
+        if: github.event_name == 'push'
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Build Lambda package
+        run: cd lambda && zip ../lambda.zip lambda_function.py
+
+      - name: Verify S3 website
+        if: github.event_name == 'push'
+        run: |
+          curl -sf "http://localhost:4566/${TF_VAR_student_name}-course-website/index.html" | grep "Hello from S3"
+
+      - name: Verify DynamoDB and Lambda
+        if: github.event_name == 'push'
+        run: |
+          aws dynamodb list-tables --endpoint-url http://localhost:4566
+          aws lambda list-functions --endpoint-url http://localhost:4566
+
+```
 
 
+| Line | What it does |
+|---|---|
+| `if: github.event_name == 'push'` | Runs the step only on a push, and skips it on a pull request. This matters in Lesson 6. |
+| `apply ... tfplan` | Applies the saved plan from the Plan step instead of making a new one. |
+| `-auto-approve` | Skips the "yes" prompt, since no one is there to type it. |
+| `zip ../lambda.zip` | Packages the handler one folder up, next to `main.tf`. |
+| `curl ... \| grep "Hello from S3"` | Fetches the deployed page and fails if that heading is missing. |
+| `--endpoint-url` | Points the AWS CLI at floci instead of real AWS. |
+
+### Break in on purpose #4, Step Ordering
+
+We already intentionally made a mistake. The build lambda package step comes after the terraform apply step which is the wrong order of operations. **Plan** passes, because at that point `lambda.zip` is just a file name and nothing opens it. Apply goes red with `no such file or directory` for `lambda.zip`, because Apply is when the file is actually uploaded. We are going to just push and read the error
+
+```bash
+cd ~/sys350-terraform
+git add .github/workflows/cicd.yml
+git commit -m "Add apply and verify steps"
+git push
+```
+
+<img width="748" height="760" alt="image" src="https://github.com/user-attachments/assets/8bddf874-618a-4dac-b172-833e3ed78294" />
+
+### Fix it
+
+```bash
+nano ~/sys350-terraform/.github/workflows/cicd.yml
+```
+```yaml
+      - name: Build Lambda package          #  <----- Proper spot
+        run: cd lambda && zip ../lambda.zip lambda_function.py # <----- Proper spot
+
+      - name: Plan
+        run: terraform plan -no-color -input=false -out=tfplan
+
+      - name: Apply
+        if: github.event_name == 'push'
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Verify S3 website
+        if: github.event_name == 'push'
+        run: |
+          curl -sf "http://localhost:4566/${TF_VAR_student_name}-course-website/index.html" | grep "Hello from S3"
+
+      - name: Verify DynamoDB and Lambda
+        if: github.event_name == 'push'
+        run: |
+          aws dynamodb list-tables --endpoint-url http://localhost:4566
+          aws lambda list-functions --endpoint-url http://localhost:4566
+```
+
+```bash
+git add .github/workflows/cicd.yml
+git commit -m "Build Lambda package before plan"
+git push
+```
+
+<img width="756" height="894" alt="image" src="https://github.com/user-attachments/assets/5152d835-c8a5-4fbc-afcc-03e8348e2692" />
+
+This is expected and leads us into our next step. The error we can identify in the above photo is cause by nothing sets TF_VAR_student_name, so it’s empty, and floci returns a 404. There is another hidden error that is caused by a missing `env` block that results in not being able to locate credentials for the DyanmoDB and Lambda verification. We will fix both of these in the next step
+
+### Breaking it on purpose # 5, missing the env block (more of a fix following the break)
+
+```bash
+nano ~/sys350-terraform/.github/workflows/cicd.yml
+```
+
+```yaml
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      TF_VAR_student_name: student
+    defaults:
+      run:
+        working-directory: cicd-floci
+    steps:
+      # ... the steps you already have ...
+```
+
+#### Close the loop with destroy
+
+```yaml 
+ - name: Destroy
+        if: github.event_name == 'push'
+        run: terraform destroy -input=false -auto-approve
+```
+
+### Push the env block and destory together
+
+```bash
+git add .github/workflows/cicd.yml
+git commit -m "Add env block and destroy step #3"
+git push
+```
+
+<img width="746" height="695" alt="image" src="https://github.com/user-attachments/assets/35fe16e6-9f3f-4538-aec7-3b83599751d7" />
 
 
+## Pull requests and gating
+
+### Branch off the lab branch 
+
+```bash
+# Branch off the lab branch, not off main
+git checkout cicd-floci
+git checkout -b update-greeting
+```
 
 
+### Edit the paragraph under the h1 in site/index.html
 
+```bash
+nano ~/sys350-terraform/cicd-floci/site/index.html
+```
 
+change only the <p> line
+
+```html
+  <p>Updated through a pull request and deployed after merge.</p>
+```
+
+### Commit and push the branch 
+
+```bash
+git add cicd-floci/site/index.html
+git commit -m "Reword the index page paragraph"
+git push -u origin update-greeting
+```
+
+### Open the pull request on github
+
+Open the pull request on GitHub. Click Compare & pull request in the banner, or use the link the push printed. Set:
+
+base: `cicd-floci`
+compare: `update-greeting`
+
+<img width="742" height="770" alt="image" src="https://github.com/user-attachments/assets/34f7d8a1-ce28-43f7-8a73-211b9cc1c4e3" />
+
+<img width="759" height="750" alt="image" src="https://github.com/user-attachments/assets/fbe6f8db-7255-4bed-b1b1-d96edce05127" />
+
+<img width="751" height="902" alt="image" src="https://github.com/user-attachments/assets/379c7bb5-663e-4163-8fb9-df3c8d2f769f" />
+
+One thing to notice in the above photo is the conditionals relying on a push never ran since this time we ran a pull request. `Apply`, `verify`, and `destroy` all need a push to run, but everything else ran properly without erroring. 
+
+### Merge and watch cicd-floci
+
+Merge the pull request. The merge is a push to `cicd-floci`, so a new run starts with `github.event_name` equal to `'push'`. This run executes every step: apply deploys the edited site, Verify S3 fetches the page and greps it, Verify DynamoDB and Lambda lists the table and the function, and Destroy cleans up. Green end to end.
+
+<img width="740" height="761" alt="image" src="https://github.com/user-attachments/assets/ebf9664b-21ad-4833-91fb-641ec77f31bc" />
+
+### Update your local copy
+
+```bash 
+git checkout cicd-floci
+git pull
+```
+
+<img width="749" height="922" alt="image" src="https://github.com/user-attachments/assets/cc5f982f-3ce6-4b0c-9c86-02e0437a628d" />
 
 
