@@ -474,3 +474,64 @@ gh run watch
 ```
 
 <img width="785" height="272" alt="image" src="https://github.com/user-attachments/assets/7d29d8a6-0d15-4379-9921-e95d153d06c3" />
+
+### Beat 2: Break validation
+
+On that same line, change `var.student_name` to `var.student_nam`
+
+```bash
+git add main.tf
+git commit -m "Break variable name on purpose"
+git push
+gh run watch
+gh run view --log-failed
+```
+<img width="1068" height="457" alt="image" src="https://github.com/user-attachments/assets/6a69606c-5b3b-48d5-9678-9d870003597f" />
+
+
+### Fix it 
+
+change the name back to `var.student_name`
+
+```bash
+git add main.tf
+git commit -m "Fix variable name"
+git push
+gh run watch
+```
+
+<img width="836" height="271" alt="image" src="https://github.com/user-attachments/assets/f86e505f-28e1-4bc6-86b1-39950333ceb3" />
+
+
+### Beat 3: A push that starts no run
+
+Give `main` the workflow
+
+```bash
+git checkout main
+git merge cicd-enterprise
+git push origin main
+```
+
+Run the lab's test
+
+```bash
+git commit --allow-empty -m "Does this trigger anything?"
+git push origin main
+gh run list --limit 3
+```
+
+<img width="874" height="84" alt="image" src="https://github.com/user-attachments/assets/653e81d9-35f4-40bd-88c8-9a199e8ea6e4" />
+
+This image is expected as neither prior commits show up or resulted in a run
+
+### Now do the same push on the lab's branch "cicd-enterprise"
+
+```bash
+git checkout cicd-enterprise
+git commit --allow-empty -m "Now on the lab branch"
+git push
+gh run list --limit 3
+```
+
+<img width="877" height="82" alt="image" src="https://github.com/user-attachments/assets/e9e3cc53-5433-47b3-a014-9d02543cbd12" />
