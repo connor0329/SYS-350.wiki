@@ -435,3 +435,42 @@ gh run watch
 ```
 
 <img width="718" height="303" alt="image" src="https://github.com/user-attachments/assets/6a3df371-6185-4f7a-a2fd-76040f75ce25" />
+
+## Beat 1: Break the formatting 
+
+### In main.tf
+
+Find the docker_network.segment resource and change the below line:
+
+```bash
+  name   = "${var.student_name}-${each.value}-net"
+```
+
+**TO**
+
+```bash
+name="${var.student_name}-${each.value}-net"
+```
+
+### Push it 
+
+```bash
+git add main.tf
+git commit -m "Break formatting on purpose"
+git push
+gh run watch
+```
+
+<img width="900" height="529" alt="image" src="https://github.com/user-attachments/assets/50610f02-b476-477d-a1dc-6dc90c544fb2" />
+
+### Fix it 
+
+```bash
+terraform fmt
+git add main.tf
+git commit -m "Fix formatting"
+git push
+gh run watch
+```
+
+<img width="785" height="272" alt="image" src="https://github.com/user-attachments/assets/7d29d8a6-0d15-4379-9921-e95d153d06c3" />
