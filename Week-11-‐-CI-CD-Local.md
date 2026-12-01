@@ -535,3 +535,35 @@ gh run list --limit 3
 ```
 
 <img width="877" height="82" alt="image" src="https://github.com/user-attachments/assets/e9e3cc53-5433-47b3-a014-9d02543cbd12" />
+
+## Self hosted runner
+
+A self-hosted runner is the GitHub Actions program running on your own machine instead of on GitHub's servers. It checks GitHub for jobs that match its labels (self-hosted, local) and runs them on your server, so the deploy job can use your Docker and /dev/kvm, which GitHub's own machines don't have.
+
+### Get a registration token
+
+```bash
+cd ~/cicd-enterprise-build
+REPO_URL=$(gh repo view --json url --jq .url)
+RUNNER_TOKEN=$(gh api --method POST repos/{owner}/{repo}/actions/runners/registration-token --jq .token)
+echo "$REPO_URL"
+```
+
+### Download, extract, and register the runner
+
+```bash
+mkdir -p ~/actions-runner && cd ~/actions-runner
+curl -o actions-runner-linux-x64.tar.gz -L https://github.com/actions/runner/releases/download/v2.338.2/actions-runner-linux-x64-2.338.2.tar.gz
+tar xzf actions-runner-linux-x64.tar.gz
+./config.sh --url "$REPO_URL" --token "$RUNNER_TOKEN" --labels local
+```
+
+<img width="723" height="458" alt="image" src="https://github.com/user-attachments/assets/08c79898-eec6-41c4-b379-92603b4dd5d0" />
+
+### Install it as a service
+
+```bash
+sudo ./svc.sh install
+sudo ./svc.sh start
+sudo ./svc.sh status
+```
