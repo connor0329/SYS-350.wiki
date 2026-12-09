@@ -837,3 +837,325 @@ gh run view --log-failed
 ```
 
 <img width="977" height="353" alt="image" src="https://github.com/user-attachments/assets/05b7c456-e1af-49b5-9300-d17dbee0102f" />
+
+## Gated Apply and Smoke Tests
+
+### Create the smoke test script
+
+```bash
+cd ~/cicd-enterprise-build
+mkdir tests
+nano tests/smoke.sh
+```
+
+```bash
+#!/usr/bin/env bash
+# tests/smoke.sh - prove the guests and services answer, not just that containers exist
+# usage: bash tests/smoke.sh <student_name> [all|vms|services]
+#
+# Services and Windows VMs have different lifecycles, so they get different
+# gates. A service is up in seconds and must answer its port. A Windows VM
+# boots from a dockur install ISO and writes its disk over 20-40 minutes, so
+# "RDP is not up yet" is normal on a healthy first boot and must not fail the
+# run. The Windows gate is health-based: a guest that is installing or booted
+# is healthy; only a crash loop or a detected boot failure fails.
+set -u
+
+STUDENT="${1:-${TF_VAR_student_name:-}}"
+[ -n "$STUDENT" ] || { echo "usage: smoke.sh <student_name> [all|vms|services]" >&2; exit 2; }
+MODE="${2:-all}"
+FAIL=0
+ip=127.0.0.1   # published ports answer on loopback; docker port gives the port number
+
+# One entry per container this lab applies: container name -> probe spec
+declare -A PROBES=(
+  ["${STUDENT}-win11"]="rdp:3389"
+  ["${STUDENT}-win2025"]="rdp:3389"
+  ["${STUDENT}-gitea"]="http:3000"
+  ["${STUDENT}-apache"]="http:80"
+)
+
+# The mode narrows the run list: vms = the two Windows entries,
+# services = gitea and apache, all = everything
+containers=("${STUDENT}-win11" "${STUDENT}-win2025" "${STUDENT}-gitea" "${STUDENT}-apache")
+case "$MODE" in
+  all)      ;; # everything
+  vms)      containers=("${STUDENT}-win11" "${STUDENT}-win2025") ;;
+  services) containers=("${STUDENT}-gitea" "${STUDENT}-apache") ;;
+  *) echo "usage: smoke.sh <student_name> [all|vms|services]" >&2; exit 2 ;;
+esac
+
+# rdp_probe HOST PORT -> 0 when a booted Windows guest answers the RDP negotiation.
+# QEMU's user-mode NAT completes the TCP handshake whether or not the guest's
+# RDP service is listening, so nc -z cannot tell "container running" from
+# "guest booted". The probe sends a 19-byte TPKT + X.224 Connection Request
+# carrying an RDP negotiation request and reads 2 bytes back: a booted Windows
+# answers with a Connection Confirm starting 0x03 0x00, an unbooted guest
+# answers nothing (the connection just closes). NUL bytes cannot survive in a
+# bash variable, so compare the hex text od prints.
+rdp_probe() {
+  local hex
+  hex=$(timeout 8 bash -c '
+    exec 3<>"/dev/tcp/$1/$2" || exit 1
+    printf "\x03\x00\x00\x13\x0e\xe0\x00\x00\x00\x00\x00\x01\x00\x08\x00\x00\x00\x00\x00" >&3
+    head -c 2 <&3
+  ' _ "$1" "$2" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  [ "$hex" = "0300" ]
+}
+
+# boot_failed NAME -> 0 when dockur/QEMU logged a boot failure: the guest never
+# wrote a bootable disk and the UEFI firmware fell back to the install DVD until
+# it timed out. A healthy install also logs "BdsDxe: skipped ... HARDDISK" while
+# it boots the DVD first, so that is NOT a failure signal. The definitive line is
+# "No bootable option or device was found" (present once on a broken guest such
+# as a Server 2025 install that never finished, absent on a healthy win11).
+boot_failed() {
+  docker logs "$1" 2>&1 | grep -aq 'No bootable'
+}
+
+# probe KIND PORT -> 0 when a service answers on loopback
+probe() {
+  case "$1" in
+    http) curl -sf -o /dev/null --max-time 5 "http://127.0.0.1:$2/" ;;
+    rdp)  rdp_probe 127.0.0.1 "$2" ;;
+    *)    return 1 ;;
+  esac
+}
+
+for name in "${containers[@]}"; do
+  pmap="${PROBES[$name]}"    # e.g. rdp:3389
+  kind="${pmap%%:*}"         # rdp | http
+  internal="${pmap##*:}"     # guest-side port
+  echo "== smoke: $name =="
+
+  # 1) container-level reboot detector: status, start time and restart count
+  #    stable for 60s. This is the crash/restart loop check for every kind. It
+  #    cannot see a QEMU boot loop (the container stays up while the guest
+  #    reboots); that is what boot_failed covers for Windows.
+  read -r s1 t1 rc1 <<<"$(docker inspect -f '{{.State.Status}} {{.State.StartedAt}} {{.RestartCount}}' "$name" 2>/dev/null || echo missing)"
+  sleep 60
+  read -r s2 t2 rc2 <<<"$(docker inspect -f '{{.State.Status}} {{.State.StartedAt}} {{.RestartCount}}' "$name" 2>/dev/null || echo missing)"
+  if [ "$s1" != "running" ] || [ "$s2" != "running" ] \
+     || [ "$t1" != "$t2" ] || [ "$rc1" != "$rc2" ]; then
+    echo "FAIL: $name: status $s1 -> $s2, started $t1 -> $t2 (reboot loop or crash)"
+    FAIL=1
+    continue
+  fi
+  echo "OK: $name: status running, started $t1 stable for 60s"
+
+  # 2) guest/service signal: docker port maps the guest-side port to a
+  #    student-chosen host port, so the script never hardcodes external ports
+  hp=$(docker port "$name" "$internal/tcp" 2>/dev/null | head -n 1)
+  port="${hp##*:}"           # host port = number after the last colon
+
+  if [ "$kind" = "http" ]; then
+    # Services must answer their port, twice (the second probe catches a
+    # service that came up then died).
+    if [ -z "$port" ] || ! probe "$kind" "$port"; then
+      echo "FAIL: $name: $ip:$port never answered (container running != service up)"
+      FAIL=1
+      continue
+    fi
+    sleep 30
+    if ! probe "$kind" "$port"; then
+      echo "FAIL: $name: $ip:$port answered, then went away (flapping)"
+      FAIL=1
+      continue
+    fi
+    echo "OK: $name: $ip:$port answered and still answering"
+    continue
+  fi
+
+  # Windows: health-based gate. A boot failure is a hard fail; installing and
+  # booted are both healthy. This is the difference from a service: a guest mid
+  # install has no RDP yet and that is fine.
+  if boot_failed "$name"; then
+    echo "FAIL: $name: boot failure -- 'No bootable option or device was found'. The install never wrote a bootable disk and UEFI fell back to the DVD. Not a timeout; the guest is broken."
+    FAIL=1
+    continue
+  fi
+  if [ -n "$port" ] && rdp_probe "$ip" "$port"; then
+    # Booted and answering RDP. Re-probe once to catch a flapping boot loop.
+    sleep 30
+    if ! rdp_probe "$ip" "$port"; then
+      echo "FAIL: $name: $ip:$port answered RDP, then went away (flapping boot loop)"
+      FAIL=1
+      continue
+    fi
+    echo "OK: $name: guest booted, RDP answering on $ip:$port"
+    continue
+  fi
+  echo "OK: $name: first-boot install in progress (no boot error, RDP not up yet) -- healthy path, guest boots later"
+done
+
+if [ "$FAIL" -ne 0 ]; then
+  echo "Smoke tests failed."
+  exit 1
+fi
+echo "All smoke tests passed."
+```
+
+### Create the service test file
+
+```bash
+mkdir ci
+nano ci/github-services.tfvars
+```
+
+```bash
+# ci/github-services.tfvars: the gitea + apache test lane that runs on
+# GitHub-hosted runners. vms = {} so no dockur containers are planned:
+# GitHub runners have Docker but no /dev/kvm, so Windows VMs cannot run there.
+student_name = "ci"
+networks     = ["devops", "web"]
+vms          = {}
+services = {
+  "gitea" = {
+    image   = "gitea/gitea"
+    network = "devops"
+    ports   = [{ internal = 3000, external = 3000 }]
+  }
+  "apache" = {
+    image   = "httpd"
+    network = "web"
+    ports   = [{ internal = 80, external = 80 }]
+  }
+}
+```
+
+### Add two jobs to cicd.yml
+
+```bash
+  services-test:
+    # The gitea + apache lane: these images run fine on GitHub runners, which
+    # is why the lab tests them here.
+    runs-on: ubuntu-latest
+    env:
+      # Must match student_name in ci/github-services.tfvars
+      TF_VAR_student_name: "ci"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.0"
+          terraform_wrapper: false
+
+      - name: Initialize
+        run: terraform init -input=false
+
+      - name: Apply test services
+        # vms = {} in that file keeps the dockur containers out of this lane
+        run: terraform apply -input=false -auto-approve -var-file=ci/github-services.tfvars
+
+      - name: Service smoke tests
+        run: bash tests/smoke.sh "$TF_VAR_student_name" services
+
+      - name: Cleanup
+        # Throwaway lane: if destroy fails the runner VM is discarded anyway
+        if: always()
+        run: terraform destroy -input=false -auto-approve -var-file=ci/github-services.tfvars
+
+      - name: Collect service evidence
+        if: failure()
+        run: |
+          mkdir -p svc-evidence
+          for c in ci-gitea ci-apache; do
+            docker inspect "$c" > "svc-evidence/$c.inspect" 2>&1 || true
+            docker logs --tail 200 "$c" > "svc-evidence/$c.log" 2>&1 || true
+          done
+
+      - name: Upload service evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: service-evidence
+          path: svc-evidence
+
+  deploy:
+    needs: [check, services-test]
+    # Pull requests check only: only a push can reach the approval gate and the
+    # machine that runs the Windows VM containers
+    if: github.event_name == 'push'
+    # runs-on is a label match: the self-hosted runner on the student's own
+    # machine carries the custom label "local". That machine owns the Docker
+    # daemon with /dev/kvm and sends the run state back to GitHub.
+    runs-on: [self-hosted, local]
+    # Required-reviewer approval gate. Create it once with
+    # gh api --method PUT repos/{owner}/{repo}/environments/enterprise-build --input -
+    # listing yourself as reviewer, with prevent_self_review false.
+    environment: enterprise-build
+    steps:
+      - name: Check out repository
+        # git clean -ffdx would delete terraform.tfstate from the persistent
+        # runner workspace and the next apply would recreate existing containers
+        uses: actions/checkout@v7
+        with:
+          clean: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.0"
+          terraform_wrapper: false
+
+      - name: Initialize
+        run: terraform init -input=false
+
+      - name: Plan
+        # Local state, persistent infrastructure: "No changes" on a docs-only
+        # commit is the calm path
+        run: terraform plan -no-color -input=false -out=tfplan
+
+      - name: Apply
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Smoke tests
+        run: bash tests/smoke.sh "$TF_VAR_student_name"
+
+      - name: Collect boot evidence
+        if: failure()
+        run: |
+          mkdir -p boot-evidence
+          for c in "$TF_VAR_student_name-win11" "$TF_VAR_student_name-win2025" "$TF_VAR_student_name-gitea" "$TF_VAR_student_name-apache"; do
+            docker inspect "$c" > "boot-evidence/$c.inspect" 2>&1 || true
+            docker logs --tail 200 "$c" > "boot-evidence/$c.log" 2>&1 || true
+          done
+
+      - name: Upload boot evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-evidence
+          path: boot-evidence
+```
+
+### Push the job
+
+```bash
+git add .github/workflows/cicd.yml tests/smoke.sh ci/github-services.tfvars
+git commit -m "CI: services-test lane, deploy job, smoke tests"
+git push
+gh run watch
+```
+
+<img width="1463" height="594" alt="image" src="https://github.com/user-attachments/assets/87528582-d365-4cce-985a-8abebe0939ed" />
+
+### Fix the 3 faults in terraform.tfvars and main.tf
+
+```bash
+terraform fmt
+```
+
+### Stop the runner and push the fix 
+
+```bash
+cd ~/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh status
+cd ~/cicd-enterprise-build
+git add main.tf terraform.tfvars
+git commit -m "Fix: restore /dev/kvm, VERSION 2025, win11 RAM default"
+git push
+```
+
