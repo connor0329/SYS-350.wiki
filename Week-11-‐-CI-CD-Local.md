@@ -1159,3 +1159,44 @@ git commit -m "Fix: restore /dev/kvm, VERSION 2025, win11 RAM default"
 git push
 ```
 
+<img width="730" height="408" alt="image" src="https://github.com/user-attachments/assets/87848beb-a619-43f8-abc2-d8efe91b9afe" />
+
+### Start the runner 
+
+```bash
+cd ~/actions-runner && sudo ./svc.sh start
+cd ~/cicd-enterprise-build && gh run watch
+```
+
+<img width="925" height="320" alt="image" src="https://github.com/user-attachments/assets/5ae94d94-4c81-4439-abab-86f10c2f10ea" />
+
+## PR Gating and Sabotage
+
+### Make a branch off the lab branch
+
+```bash
+cd ~/cicd-enterprise-build
+git checkout cicd-enterprise
+git pull
+git checkout -b tidy-readme
+```
+
+### Create a README.md and push it 
+
+```bash
+git add README.md
+git commit -m "Add README"
+git push -u origin tidy-readme
+gh pr create --base cicd-enterprise --head tidy-readme \
+  --title "Add README" \
+  --body "Lesson 6: PR gating test"
+```
+
+### Read the run
+
+```bash
+gh run list --branch tidy-readme --limit 1
+gh run view
+```
+
+<img width="1462" height="352" alt="image" src="https://github.com/user-attachments/assets/a23e9b3f-5363-4f31-a02a-bc3bada81c26" />
