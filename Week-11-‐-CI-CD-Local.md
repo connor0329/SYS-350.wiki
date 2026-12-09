@@ -1,3 +1,5 @@
+
+<img width="207" height="73" alt="Screenshot 2026-11-30 at 3 48 55 PM" src="https://github.com/user-attachments/assets/c325d3c0-9419-49a0-91c2-5fabb8ea90d8" />
 # Lab
 
 ## Install gh
@@ -1199,4 +1201,3 @@ gh run list --branch tidy-readme --limit 1
 gh run view
 ```
 
-<img width="1462" height="352" alt="image" src="https://github.com/user-attachments/assets/a23e9b3f-5363-4f31-a02a-bc3bada81c26" />
