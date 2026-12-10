@@ -1201,3 +1201,48 @@ gh run list --branch tidy-readme --limit 1
 gh run view
 ```
 
+<img width="1467" height="330" alt="image" src="https://github.com/user-attachments/assets/aed67dd0-1fc4-440a-9586-cf1a0da8c2d2" />
+
+### Merge it 
+
+```bash
+gh pr merge tidy-readme --merge
+gh run watch
+```
+
+<img width="1468" height="348" alt="image" src="https://github.com/user-attachments/assets/9539e4fe-e972-41bf-9705-b3b04d360d70" />
+
+### Update local copy
+
+```bash
+git checkout cicd-enterprise
+git pull
+```
+
+### Push with the chosen fault
+
+```bash
+git add main.tf terraform.tfvars
+git commit -m "Sabotage: <your fault>"
+git push
+gh run watch
+gh run view --log-failed
+```
+
+<img width="1470" height="557" alt="image" src="https://github.com/user-attachments/assets/ad927f26-069d-4544-be14-ff343b61be73" />
+
+### Fix it and push again
+
+```bash
+git add main.tf terraform.tfvars
+git commit -m "Fix sabotage"
+git push
+gh run watch
+```
+<img width="1470" height="806" alt="image" src="https://github.com/user-attachments/assets/0b2475b9-045d-4614-87a5-66fd0fcbffce" />
+
+## Run URLs
+
+<img width="1013" height="237" alt="image" src="https://github.com/user-attachments/assets/1f511bea-50e2-44f9-9eda-a4a37a678615" />
+
+
